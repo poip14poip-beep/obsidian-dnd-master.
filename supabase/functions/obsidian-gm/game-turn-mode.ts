@@ -29,3 +29,20 @@ export function pinActionTurnToAppDate<T extends Record<string, unknown>>(
 ): T {
   return currentDate === null ? turn : { ...turn, newInGameDate: currentDate };
 }
+
+
+/**
+ * A pending action may be resumed with an appended, server-verified roll
+ * transcript. It is still the same action; a different player intent must
+ * remain blocked until the pending action is resolved.
+ */
+export function isPendingActionContinuation(
+  storedAction: string,
+  submittedAction: string,
+  completedRollCount: number,
+): boolean {
+  if (submittedAction === storedAction) return true;
+  if (completedRollCount < 1 || !submittedAction.startsWith(storedAction)) return false;
+  const continuation = submittedAction.slice(storedAction.length);
+  return continuation.startsWith("\\n\\nПЕРВОНАЧАЛЬНОЕ РЕШЕНИЕ МАСТЕРА О ПРОВЕРКЕ");
+}
