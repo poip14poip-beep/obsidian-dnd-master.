@@ -482,7 +482,7 @@ Deno.serve(async (req: Request) => {
   if (isBiographyRequest || isIdentityRequest) actionText = inputText.toLowerCase();
   const mappedTerms: string[] = [];
   if (isIdentityRequest) mappedTerms.push("fighter","rogue","barbarian","character classes","background","species","origin feat","ability score");
-  if (/атак|удар|оруж|бой|инициатив/.test(actionText)) mappedTerms.push("attack", "combat", "weapon", "initiative", "attack roll");
+  if (/атак|удар|оруж|бой|инициатив|стреля|выстрел|стрельб|лук|арбалет|метательн/.test(actionText)) mappedTerms.push("attack", "combat", "weapon", "initiative", "attack roll", "ranged attack", "ranged weapon attack", "longbow", "shortbow", "crossbow", "ammunition");
   if (/урон|поврежден/.test(actionText)) mappedTerms.push("damage", "damage roll", "resistance", "vulnerability");
   if (/спасброс|сопротив/.test(actionText)) mappedTerms.push("saving throw", "saving throws");
   if (/провер|навык|характеристик/.test(actionText)) mappedTerms.push("ability check", "d20 test", "skill");
@@ -503,7 +503,7 @@ Deno.serve(async (req: Request) => {
     "adventuring gear", "tools", "coins", "carrying capacity", "weight", "encumbrance",
     "spellcasting", "spells", "magic items", "languages", "hit points", "armor class"
   );
-  const ruleTerms = [...new Set([...actionText.split(/[^a-z0-9а-яё]+/i), ...mappedTerms].filter((term) => term.length > 3))];
+  const isPlayerAttackAction = /стреля|выстрел|стрельб|пускаю.{0,24}стрел|выпускаю.{0,24}стрел|атак|наношу удар|бью.{0,24}(по|в)/i.test(actionText);\n  const ruleTerms = [...new Set([...actionText.split(/[^a-z0-9а-яё]+/i), ...mappedTerms].filter((term) => term.length > 3))];
   const selectedRules = ruleParagraphs
     .map((paragraph) => ({ paragraph, haystack: paragraph.toLowerCase() }))
     .map(({ paragraph, haystack }) => ({ paragraph, score: ruleTerms.reduce((sum, term) => sum + (haystack.includes(term) ? 1 : 0), 0) }))
@@ -705,7 +705,7 @@ Deno.serve(async (req: Request) => {
           "Изучи действие игрока, состояние персонажа и кампании, журнал последних событий, ОБСИДИАН 4.1, D&D 2024 / SRD 5.2.1 и канон Экдрасиля 2.4.",
           "Для точной проверки используй только read-only инструменты search_dnd_rules и search_ekdrasil_canon. Не используй старые редакции.",
           "Определи, требуется ли бросок персонажа игрока или серверный бросок NPC. Не придумывай модификаторы: если листа недостаточно, укажи UNKNOWN в отчёте.",
-          "Если действие явно является атакой персонажа игрока по существу/персонажу, requiresPlayerRoll=true и добавь проверку атаки в playerChecks.",
+          "Любое намерение атаковать существо или персонажа, включая выстрел из лука/арбалета, метательное оружие, фразы «стреляю», «делаю выстрел», «пускаю стрелу», — это атака. Для неё обязательно requiresPlayerRoll=true и минимум одна playerChecks: проверка атаки по D&D 2024. Не классифицируй её как уточнение и не спрашивай, хочет ли игрок стрелять: намерение уже заявлено.",\n          "Для атаки дальнобойным оружием проверь лист персонажа и досье, определи конкретное оружие, бонус атаки, владение, дистанцию и применимые условия. В formula верни исполнимую формулу d20 с известным числовым бонусом из листа; не выдумывай бонус. Если бонус невозможно подтвердить, укажи UNKNOWN в formula и не подставляй вымышленное число.",\n          "Обычная нехватка деталей, которые можно определить из заявленного действия, листа, сцены или правил, не является поводом задавать вопрос. Уточнение допустимо только если без ответа игрока невозможно определить само намерение или выбрать между принципиально разными действиями.",
           "Если требуется бросок игрока, stateMutationAllowed=false: до результата нельзя менять HP, время, инвентарь, ресурсы, валюту, состояния, NPC, квесты, местоположение или факты мира.",
           playerRollContinuationReceived
             ? "Во входных данных уже есть результаты бросков, выполненных игроком. Это продолжение того же действия: используй каждый результат точно и не запрашивай повторно уже выполненную проверку. Если в продолжении требуется ДРУГАЯ, ещё не выполненная проверка, запроси новый бросок для неё."
@@ -747,7 +747,7 @@ Deno.serve(async (req: Request) => {
       const choices = Array.isArray(root.choices) ? root.choices : [];
       const choice = isRecord(choices[0]) ? choices[0] : {};
       const message = isRecord(choice.message) ? choice.message : {};
-      const content = outputText(message);
+      let content = outputText(message);
       if (!analysisCall.response.ok || analysisCall.exhausted || !content || choice.finish_reason === "length") {
         throw new Error("Аналитическая нейросеть не завершила проверку правил и канона.");
       }
@@ -757,8 +757,7 @@ Deno.serve(async (req: Request) => {
       if (!validateSchema(parsedAnalysis, analysisSchema)) {
         throw new Error("Отчёт аналитической нейросети не прошёл проверку структуры.");
       }
-      turnAnalysisReport = parsedAnalysis as JsonRecord;
-      console.log("[obsidian-gm] turn analysis completed", {
+      turnAnalysisReport = parsedAnalysis as JsonRecord;\n      if (isPlayerAttackAction && !playerRollContinuationReceived) {\n        turnAnalysisReport.actionClass = "ATTACK";\n        turnAnalysisReport.requiresPlayerRoll = true;\n      }\n      if (isPlayerAttackAction && !playerRollContinuationReceived &&\n          (!Array.isArray(turnAnalysisReport.playerChecks) || turnAnalysisReport.playerChecks.length === 0)) {\n        return json({ error: {\n          code: "ATTACK_CHECK_NOT_RESOLVED",\n          message: "Мастер распознал атаку, но не смог получить из листа персонажа подтверждённый бонус атаки. Бросок и игровой ход не созданы; проверь данные оружия и листа персонажа.",\n        } }, 503, cors);\n      }\n      console.log("[obsidian-gm] turn analysis completed", {
         model: MODEL_ATTEMPTS[0]!.id,
         elapsedMs: Date.now() - analysisStartedAt,
         actionClass: turnAnalysisReport.actionClass,
@@ -920,11 +919,7 @@ Deno.serve(async (req: Request) => {
         );
         const analystRequiresNewRoll = turnAnalysisReport?.requiresPlayerRoll === true &&
           (!playerRollContinuationReceived || analystChecks.length === 0 || unresolvedAnalystChecks.length > 0);
-        const hasPendingPlayerRoll = candidateRolls.some((roll) => roll.result === "ОЖИДАЕТСЯ БРОСОК ИГРОКА");
-        if (analystRequiresNewRoll && !hasPendingPlayerRoll) {
-          failures.push(`${attempt.id}: analyst required a new player roll but final turn omitted it`);
-          continue;
-        }
+        const pendingKeys = new Set(candidateRolls.filter((roll) => roll.result === "ОЖИДАЕТСЯ БРОСОК ИГРОКА").map((roll) => rollKey(roll.label, roll.formula)));\n        const missingAnalystChecks = analystRequiresNewRoll ? unresolvedAnalystChecks.filter((check) => !pendingKeys.has(rollKey(check.checkType, check.formula))) : [];\n        if (analystRequiresNewRoll && unresolvedAnalystChecks.length === 0) { failures.push(`${attempt.id}: analyst required a player roll but supplied no unresolved check formula`); continue; }\n        if (missingAnalystChecks.length > 0) {\n          candidate.rolls = [...candidateRolls, ...missingAnalystChecks.map((check) => ({ label: String(check.checkType), formula: String(check.formula), result: "ОЖИДАЕТСЯ БРОСОК ИГРОКА" }))];\n          candidate.needsClarification = false; candidate.clarificationQuestion = ""; content = JSON.stringify(candidate);\n          console.log("[obsidian-gm] restored pending player roll from rules analyst", { model: attempt.id, checks: missingAnalystChecks.length });\n        }\n        const hasPendingPlayerRoll = (candidate.rolls as JsonRecord[]).some((roll) => roll.result === "ОЖИДАЕТСЯ БРОСОК ИГРОКА");\n        if (hasPendingPlayerRoll && candidate.needsClarification === true && !(typeof candidate.clarificationQuestion === "string" && candidate.clarificationQuestion.trim())) { candidate.needsClarification = false; candidate.clarificationQuestion = ""; content = JSON.stringify(candidate); }
         if (hasPendingPlayerRoll) {
           const characterChanges = isRecord(candidate.characterChanges) ? candidate.characterChanges : {};
           const worldChanges = isRecord(candidate.worldChanges) ? candidate.worldChanges : {};
