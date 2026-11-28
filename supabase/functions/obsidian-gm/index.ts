@@ -3,7 +3,7 @@ import { DEEPSEEK_GAME_TURN_REASONING_EFFORT, GAME_TURN_MAX_OUTPUT_TOKENS, gameT
 import { parseDiceFormula, rollDiceFormula } from "./dice.ts";
 import { callWithEkdrasilReadTools, executeEkdrasilReadTool, type PreparedRoll } from "./game-master-retrieval.ts";
 import { ENGINE_BOUNDARY_RULES, ENGINE_BOUNDARY_CHECK, checkNarration, buildCorrectionPrompt, type GuardMessage } from "./engine-boundary.ts";
-import { appOwnedEkdrasilDate, isOpeningGameTurnPayload, pinActionTurnToAppDate } from "./game-turn-mode.ts";
+import { appOwnedEkdrasilDate, isOpeningGameTurnPayload, isPendingActionContinuation, pinActionTurnToAppDate } from "./game-turn-mode.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_PUBLISHABLE_KEY =
@@ -850,7 +850,11 @@ Deno.serve(async (req: Request) => {
     const submittedAction = isRecord(parsedTurnInput) && typeof parsedTurnInput.action === "string"
       ? parsedTurnInput.action.trim()
       : "";
-    if (pendingTurn && pendingTurn.player_action !== submittedAction) {
+    if (pendingTurn && !isPendingActionContinuation(
+      pendingTurn.player_action,
+      submittedAction,
+      completedRolls.length,
+    )) {
       return json({ error: { code: "PENDING_TURN_MUST_RESUME", message: "Сначала продолжи ожидающее действие или заверши его. Начать другое действие до разрешения броска нельзя." } }, 409, cors);
     }
     const storedRolls = pendingTurn && Array.isArray(pendingTurn.completed_rolls)
