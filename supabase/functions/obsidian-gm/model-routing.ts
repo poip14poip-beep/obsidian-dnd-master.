@@ -27,9 +27,10 @@ export function selectGameMasterModelOrder(flags: ModelRoutingFlags): GameMaster
     return ["deepseek/deepseek-v4.1-flash"];
   }
   if (flags.highImpactTurn) {
-    // DeepSeek handles all game turns first; Gemini is the independent fallback.
-    // Reserve Claude for non-game-turn authoring tasks where its extra cost is justified.
-    return ["deepseek/deepseek-v4.1-flash", "google/gemini-4-argon"];
+    // Live logs showed DeepSeek exhausting its full deadline before Gemini could
+    // return a response. Try Gemini first for high-impact actions; keep DeepSeek
+    // as fallback. Reserve Claude for non-game-turn authoring tasks.
+    return ["google/gemini-4-argon", "deepseek/deepseek-v4.1-flash"];
   }
   if (flags.isGameTurnRequest) {
     return ["deepseek/deepseek-v4.1-flash", "google/gemini-4-argon"];
