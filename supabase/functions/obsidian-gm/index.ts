@@ -3,7 +3,7 @@ import { DEEPSEEK_GAME_TURN_REASONING_EFFORT, GAME_TURN_MAX_OUTPUT_TOKENS, gameT
 import { parseDiceFormula, rollDiceFormula } from "./dice.ts";
 import { callWithEkdrasilReadTools, executeEkdrasilReadTool, type PreparedRoll } from "./game-master-retrieval.ts";
 import { ENGINE_BOUNDARY_RULES, ENGINE_BOUNDARY_CHECK, checkNarration, buildCorrectionPrompt, type GuardMessage } from "./engine-boundary.ts";
-import { isOpeningGameTurnPayload } from "./game-turn-mode.ts";
+import { appOwnedEkdrasilDate, isOpeningGameTurnPayload, pinActionTurnToAppDate } from "./game-turn-mode.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_PUBLISHABLE_KEY =
@@ -795,6 +795,7 @@ Deno.serve(async (req: Request) => {
   const isOriginsRequest = isRecord(body) && body.operation === "GENERATE_CHARACTER_ORIGINS";
   const isIdentityRequest = isRecord(body) && body.operation === "GENERATE_RANDOM_CHARACTER_IDENTITY";
   const requestBody: JsonRecord = isRecord(body) ? body : {};
+  let actionCalendarDate: string | null = null;
   if (!ROUTERAI_API_KEY) {
     return json({ error: {
       code: "ROUTERAI_SECRET_MISSING",
@@ -829,6 +830,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: { code: "INVALID_COMPLETED_ROLLS", message: "Список завершённых бросков имеет неверный формат." } }, 400, cors);
     }
     const isOpeningRequest = isOpeningGameTurnPayload(parsedTurnInput);
+    actionCalendarDate = appOwnedEkdrasilDate(parsedTurnInput);
     const completedRolls = isRecord(parsedTurnInput) && Array.isArray(parsedTurnInput.completedRolls)
       ? parsedTurnInput.completedRolls : [];
     if (isOpeningRequest && completedRolls.length > 0) {
@@ -860,9 +862,14 @@ Deno.serve(async (req: Request) => {
     // A retry of the same action before the player has rolled must return the
     // already-saved turn/challenge, not re-run the model or repeat server NPC rolls.
     if (pendingTurn && storedRolls.length === 0 && completedRolls.length === 0) {
+      // Repair already-persisted pending actions too: a previous client-side
+      // calendar rejection must not make the same signed dice challenge fail
+      // forever on every retry.
+      const resumedTurn = pinActionTurnToAppDate(pendingTurn.turn_payload, actionCalendarDate);
       let challenge = isRecord(pendingTurn.challenge)
         ? pendingTurn.challenge as unknown as SignedDiceChallenge
         : null;
+      let pendingRecordNeedsSave = resumedTurn.newInGameDate !== pendingTurn.turn_payload.newInGameDate;
       if (!challenge || !await verifyDiceChallenge(challenge)) {
         const prepared = pendingTurn.prepared_roll;
         challenge = await issueDiceChallenge(authData.user.id, {
@@ -872,19 +879,22 @@ Deno.serve(async (req: Request) => {
           roller: "PLAYER",
           label: String(prepared.label ?? ""),
         });
+        pendingRecordNeedsSave = true;
+      }
+      if (pendingRecordNeedsSave) {
         const saved = await savePendingGmTurn({
           userId: authData.user.id,
           pendingId: pendingTurn.pending_id,
           action: pendingTurn.player_action,
-          turn: pendingTurn.turn_payload,
+          turn: resumedTurn,
           preparedRoll: pendingTurn.prepared_roll,
           challenge,
-          completedRolls: [],
+          completedRolls: storedRolls,
         });
-        if (!saved) return json({ error: { code: "PENDING_TURN_SAVE_FAILED", message: "Не удалось обновить задание ожидающего броска." } }, 503, cors);
+        if (!saved) return json({ error: { code: "PENDING_TURN_SAVE_FAILED", message: "Не удалось восстановить ожидающий ход с актуальной датой." } }, 503, cors);
       }
       return json({
-        output_text: JSON.stringify(pendingTurn.turn_payload),
+        output_text: JSON.stringify(resumedTurn),
         model: "pending-turn-resume",
         pendingTurnId: pendingTurn.pending_id,
         rollChallenge: challenge,
@@ -1328,6 +1338,12 @@ Deno.serve(async (req: Request) => {
         console.warn("[obsidian-gm] model output rejected", { model: attempt.id, reason: "schema mismatch", responseChars: content.length, finishReason: choice.finish_reason ?? "unknown" });
         failures.push(`${attempt.id}: output does not match the required turn schema`);
         continue;
+      }
+      if (isGameTurnRequest && !isOpeningGameTurn && isRecord(parsed) && actionCalendarDate !== null) {
+        // Enforce app-owned Ekdrasil time before pending-roll persistence and
+        // before returning the response to clients, including older clients.
+        parsed = pinActionTurnToAppDate(parsed, actionCalendarDate);
+        content = JSON.stringify(parsed);
       }
       if (isOpeningGameTurn && isRecord(parsed)) {
         // The opening scene is not an action. Do not let a model-invented roll or
