@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkNarration, collectExchanges, resolveOutcomes } from "./engine-boundary";
+import { ENGINE_BOUNDARY_RULES, checkNarration, collectExchanges, resolveOutcomes } from "./engine-boundary";
 
 function toolConversation(name: string, result: Record<string, unknown>, args: Record<string, unknown> = {}) {
   return [
@@ -12,6 +12,13 @@ function toolConversation(name: string, result: Record<string, unknown>, args: R
 }
 
 describe("engine boundary narration guard", () => {
+  it("resolves pickpocketing through Sleight of Hand and only adds Stealth when the intent requires hiding", () => {
+    expect(ENGINE_BOUNDARY_RULES).toContain("Ловкость (Ловкость рук)");
+    expect(ENGINE_BOUNDARY_RULES).toContain("пассивным Восприятием цели");
+    expect(ENGINE_BOUNDARY_RULES).toContain("Не назначай Скрытность автоматически");
+    expect(ENGINE_BOUNDARY_RULES).toContain("по одному ожидающему броску за раз");
+  });
+
   it("pairs assistant tool calls with their exact tool results", () => {
     const exchanges = collectExchanges(toolConversation("pc_attack", { hit: false, target: "Гоблин" }));
     expect(exchanges).toHaveLength(1);
