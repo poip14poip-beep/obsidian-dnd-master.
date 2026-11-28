@@ -49,7 +49,7 @@ export const EKDRASIL_READ_TOOLS = [
     type: "function",
     function: {
       name: "prepare_player_attack",
-      description: "Подготовить атаку главного героя. Бонус атаки берётся только из weaponAttacks листа персонажа. AC цели обязательно должен быть подтверждён выдержкой SRD, ранее полученной через search_dnd_rules. Не выдумывай AC. Не используй для NPC-атак или урона.",
+      description: "Подготовить атаку главного героя. Бонус атаки берётся только из weaponAttacks листа персонажа. AC цели обязательно должен быть подтверждён выдержкой SRD, ранее полученной через search_dnd_rules. Для обычного безымянного прохожего допускается targetName «Случайный прохожий»: сервер сверит его с типовым статблоком Commoner. Не выдумывай AC. Не используй для NPC-атак или урона.",
       parameters: {
         type: "object",
         additionalProperties: false,
@@ -291,10 +291,13 @@ function preparePlayerAttack(
     return { ok: false, error: "Оружие или его подтверждённый бонус атаки отсутствует в листе персонажа." };
   }
   const targetNeedle = targetName.normalize("NFKC").toLocaleLowerCase();
-  const acPattern = new RegExp("(?:armor\\s+class|\bAC)\\s*:?\\s*" + String(targetAC) + "\b", "i");
-  const sourceExcerpt = retrievedRuleExcerpts.find((excerpt) =>
-    excerpt.text.normalize("NFKC").toLocaleLowerCase().includes(targetNeedle) && acPattern.test(excerpt.text),
-  );
+  const ordinaryPasserby = /^(?:случайн(?:ый|ого|ому|ым|ом)\s+)?(?:прохож(?:ий|его|ему|им|ем)|обывател(?:ь|я|ю|ем|е)|мирн(?:ый|ого|ому|ым|ом)\s+жител(?:ь|я|ю|ем|е)|гражданин)$/i.test(targetName.normalize("NFKC").trim());
+  const targetNeedles = ordinaryPasserby ? [targetNeedle, "commoner"] : [targetNeedle];
+  const acPattern = new RegExp("(?:armor\\s+class|\\bAC)\\s*:?\\s*" + String(targetAC) + "\\b", "i");
+  const sourceExcerpt = retrievedRuleExcerpts.find((excerpt) => {
+    const sourceText = excerpt.text.normalize("NFKC").toLocaleLowerCase();
+    return targetNeedles.some((needle) => sourceText.includes(needle)) && acPattern.test(excerpt.text);
+  });
   if (!sourceExcerpt) {
     return { ok: false, error: "AC цели не подтверждён выдержкой SRD 5.2.1 в этом ходе. Найди статблок через search_dnd_rules; если его нет в SRD, не разрешай атаку без проверенного статблока." };
   }

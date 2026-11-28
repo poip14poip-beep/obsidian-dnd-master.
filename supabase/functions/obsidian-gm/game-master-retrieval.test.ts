@@ -330,6 +330,26 @@ describe("Open Dungeon Master retrieval adapted to Ekdrasil", () => {
     });
   });
 
+  it("prepares a bow attack against an ordinary passerby using the verified Commoner AC", () => {
+    const character = {
+      statsCertainty: "KNOWN",
+      weaponAttacks: [{ weapon: "Longbow", attackBonus: 4, damage: "1d8+2", mastery: "Slow" }],
+    };
+    const excerpts = [{ text: "Commoner\\nArmor Class 10\\nHit Points 4", lines: "220–222" }];
+    const result = executeEkdrasilReadTool("prepare_player_attack", JSON.stringify({
+      weapon: "Longbow", targetName: "Случайный прохожий", targetAC: 10,
+      advantage: "NONE", reason: "Выстрелить в обычного прохожего",
+    }), rules, canon, character, false, excerpts);
+    expect(result).toMatchObject({
+      ok: true,
+      preparedRoll: {
+        roller: "PLAYER", label: "Атака Longbow по Случайный прохожий",
+        formula: "1d20+4", dc: 10, targetType: "AC", modifier: 4, kind: "WEAPON_ATTACK",
+      },
+      targetACSource: { sourceId: "SRD_5_2_1", sha256: "rules-hash", lines: "220–222" },
+    });
+  });
+
   it("recovers any pending player check through the engine-selected preparation tool, without label parsing", async () => {
     const character = {
       statsCertainty: "KNOWN",

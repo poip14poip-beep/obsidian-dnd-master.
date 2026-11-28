@@ -1001,9 +1001,12 @@ Deno.serve(async (req: Request) => {
     if (isRecord(parsedInput) && typeof parsedInput.action === "string") actionText = parsedInput.action.toLowerCase();
   } catch { /* use raw input for matching */ }
   if (isBiographyRequest || isIdentityRequest) actionText = inputText.toLowerCase();
+  const isRangedWeaponAttackAction = /стреля|стрельн|выстрел|пуска\w*.{0,30}стрел|выпуска\w*.{0,30}стрел/i.test(actionText);
+  const isOrdinaryPasserbyTarget = /прохож|обывател|случайн.{0,20}человек|мирн.{0,20}жител/i.test(actionText);
   const mappedTerms: string[] = [];
   if (isIdentityRequest) mappedTerms.push("fighter","rogue","barbarian","character classes","background","species","origin feat","ability score");
-  if (/атак|удар|оруж|бой|инициатив/.test(actionText)) mappedTerms.push("attack", "combat", "weapon", "initiative", "attack roll");
+  if (/атак|удар|оруж|бой|инициатив|стреля|стрельн|выстрел|стрельб|лук|арбалет|метательн/.test(actionText)) mappedTerms.push("attack", "combat", "weapon", "initiative", "attack roll", "ranged weapon attack", "longbow", "shortbow", "crossbow", "ammunition");
+  if (isOrdinaryPasserbyTarget) mappedTerms.push("commoner", "armor class", "creature statblock");
   if (/урон|поврежден/.test(actionText)) mappedTerms.push("damage", "damage roll", "resistance", "vulnerability");
   if (/спасброс|сопротив/.test(actionText)) mappedTerms.push("saving throw", "saving throws");
   if (/провер|навык|характеристик/.test(actionText)) mappedTerms.push("ability check", "d20 test", "skill");
@@ -1156,6 +1159,9 @@ Deno.serve(async (req: Request) => {
   ] : [
     masterPrompt,
     ...(isGameTurnRequest ? [ENGINE_BOUNDARY_RULES, ENGINE_BOUNDARY_CHECK] : []),
+    ...(isGameTurnRequest && isRangedWeaponAttackAction ? [
+      "ЗАЯВЛЕННАЯ АТАКА ИГРОКА: формулировки «стреляю», «стрельнуть», «выстрелить», «пускаю стрелу» означают уже заявленную атаку дальнобойным оружием. Не задавай вопрос, хочет ли игрок стрелять, и не превращай это в уточнение. Найди в SRD 5.2.1 правила атаки дальнобойным оружием и подтверждённый статблок цели; затем обязательно вызови prepare_player_attack с точным названием лука/арбалета из weaponAttacks листа героя, именем цели и AC из найденной выдержки. Не используй prepare_player_check вместо атаки. Если цель — обычный безымянный прохожий, используй Commoner как типовой статблок обычного гражданского лица только после поиска его AC в SRD; передай targetName «Случайный прохожий» — сервер проверит соответствие Commoner. После серверной подготовки дождись броска игрока. При попадании отдельно подготовь урон через prepare_player_damage; при промахе урон не бросается."
+    ] : []),
     characterGuideContext,
     "=== СЛУЖЕБНЫЕ ИНСТРУКЦИИ ПРИЛОЖЕНИЯ ===",
     instructionText,
