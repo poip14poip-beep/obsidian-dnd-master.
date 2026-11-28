@@ -131,6 +131,31 @@ export const EKDRASIL_READ_TOOLS = [
   },
 ] as const;
 
+/**
+ * Stop source-retrieval loops from starving gameplay resolution.
+ * After two model rounds, expose only deterministic gameplay tools plus at
+ * most one still-needed SRD lookup (required to verify attack AC/stat blocks).
+ * Canon retrieval is already present in the compact turn context and is not
+ * allowed to monopolize an action-resolution request.
+ */
+export function selectAvailableEkdrasilTools(
+  round: number,
+  dndRuleSearchCalls: number,
+  canonSearchCalls: number,
+) {
+  return EKDRASIL_READ_TOOLS.filter((tool) => {
+    const name = tool.function.name;
+    const gameplayTool = name.startsWith("prepare_");
+    if (round >= 2) {
+      if (gameplayTool) return true;
+      return name === "search_dnd_rules" && dndRuleSearchCalls < 1;
+    }
+    if (name === "search_dnd_rules" && dndRuleSearchCalls >= 1) return false;
+    if (name === "search_ekdrasil_canon" && canonSearchCalls >= 1) return false;
+    return true;
+  });
+}
+
 export interface RetrievalSource {
   content: string;
   sourceId: string;
@@ -812,21 +837,25 @@ export async function callWithEkdrasilReadTools(options: {
   let pendingRollRecoveryAttempts = 0;
   let requireToolCall = false;
   for (let round = 0; ; round += 1) {
-    // Repeated retrieval was consuming the entire turn before gameplay tools
-    // could prepare the player's roll. After two searches per source, expose
-    // only the gameplay preparation tools and let the model resolve the action.
-    const availableTools = EKDRASIL_READ_TOOLS.filter((tool) => {
-      const name = tool.function.name;
-      if (name === "search_dnd_rules" && dndRuleSearchCalls >= 2) return false;
-      if (name === "search_ekdrasil_canon" && canonSearchCalls >= 2) return false;
-      return true;
-    });
+    // Give the model two rounds to inspect context. From round three onward,
+    // retrieval cannot crowd out the actual check/attack preparation. One SRD
+    // lookup remains available only when attack rules still need verification.
+    const availableTools = selectAvailableEkdrasilTools(round, dndRuleSearchCalls, canonSearchCalls);
+    const mustPrepareGameplay = round >= 2;
     const toolBody: JsonRecord = {
       ...options.requestBody,
       messages,
       tools: availableTools,
-      tool_choice: requireToolCall ? "required" : "auto",
+      tool_choice: requireToolCall || mustPrepareGameplay ? "required" : "auto",
     };
+    console.log("[obsidian-gm] retrieval round", {
+      round,
+      toolCalls,
+      dndRuleSearchCalls,
+      canonSearchCalls,
+      availableTools: availableTools.map((tool) => tool.function.name),
+      mustPrepareGameplay,
+    });
     // Tool-capable requests omit structured-output constraints for compatibility
     // with providers that cannot combine strict JSON schema and function calls.
     delete toolBody.response_format;
