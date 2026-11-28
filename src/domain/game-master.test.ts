@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { resolvePlayerAction, selectRulesContext, selectCanonContext, selectNpcSimulationContext, type GameMasterContext } from "./game-master";
+import { resolvePlayerAction, selectRulesContext, selectCanonContext, selectNpcSimulationContext, validateTurn, type GameMasterContext } from "./game-master";
 import type { SourceDocument } from "./types";
 const source = (type: SourceDocument["type"], content: string): SourceDocument => ({
   id: type, title: type, type, ...(type === "GOVERNING_DOC" ? { serverManaged: true } : {}), targetPartition: type === "GOVERNING_DOC" ? "SYSTEM_RULES" : type === "PLAYER_DOSSIER" ? "PLAYER_CHARACTER_STATE" : "CAMPAIGN_STATE",
@@ -21,6 +21,20 @@ const validNpcProfile = {
 const validTurn = { narration: "Перед тобой дверь.", campaignMemory: "Нет недавних событий.", sensoryDescription: "Зрение: дверь.", spatialAccounting: "Расстояние UNKNOWN.", mechanics: "Проверка не требуется.", consequences: "Ничего не изменилось.", resourceAccounting: "Без изменений.", nextAction: "Что делаешь?", summary: "Осмотр двери", worldOutcome: "Дверь осмотрена.", timeDeltaMinutes: 1, hpDelta: 0, newInGameDate: "UNKNOWN", newLocationId: null, consequenceText: "", environment: { temperatureC: null, temperatureCertainty: "UNKNOWN", weather: "UNKNOWN", lighting: "UNKNOWN", visibility: "UNKNOWN", wind: "UNKNOWN", precipitation: "UNKNOWN", ambientSounds: "UNKNOWN", ambientSmells: "UNKNOWN", notes: "" }, environmentReason: "Без изменений.", questChanges: [], rolls: [], characterChanges: { inventory: [], resources: [], conditions: [], currencyDelta: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 } }, npcChanges: [], needsClarification: false, clarificationQuestion: "", stateNotes: [] };
 const testOptions = (fetcher: typeof fetch) => ({ fetcher, supabaseUrl: "https://test.supabase.co", publishableKey: "sb_publishable_test" });
 
+
+describe("clarification turn safety", () => {
+  it("supplies a player-facing question when the model sets needsClarification without one", () => {
+    const turn = validateTurn({
+      ...validTurn,
+      needsClarification: true,
+      clarificationQuestion: "",
+      timeDeltaMinutes: 0,
+    }, [], [], []);
+    expect(turn.needsClarification).toBe(true);
+    expect(turn.clarificationQuestion).toContain("какое именно действие");
+    expect(turn.timeDeltaMinutes).toBe(0);
+  });
+});
 
 describe("source-grounded context selection", () => {
   it("keeps the full v2.4 authority marker and whole, attributed canon excerpts within budget", () => {
