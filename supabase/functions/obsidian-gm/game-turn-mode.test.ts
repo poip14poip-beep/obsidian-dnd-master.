@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { gameTurnAttemptTimeoutMs } from "./model-routing";
 import {
   appOwnedEkdrasilDate,
   buildPendingRollContinuation,
@@ -126,5 +127,15 @@ describe("server-owned Ekdrasil action date", () => {
   it("leaves turns unchanged when no canonical app date is available", () => {
     const pending = { summary: "Кража", newInGameDate: "UNKNOWN" };
     expect(pinActionTurnToAppDate(pending, null)).toBe(pending);
+  });
+});
+
+
+describe("mobile game-master request budget", () => {
+  it("keeps both provider attempts within the client request deadline", () => {
+    const totalProviderBudget = gameTurnAttemptTimeoutMs(0) + gameTurnAttemptTimeoutMs(1);
+    expect(gameTurnAttemptTimeoutMs(0)).toBe(26_000);
+    expect(gameTurnAttemptTimeoutMs(1)).toBe(16_000);
+    expect(totalProviderBudget).toBeLessThan(60_000);
   });
 });
