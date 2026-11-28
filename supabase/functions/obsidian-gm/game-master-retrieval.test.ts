@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { callWithEkdrasilReadTools, executeEkdrasilReadTool, executePreparedServerRoll } from "./game-master-retrieval";
+import { callWithEkdrasilReadTools, executeEkdrasilReadTool, executePreparedServerRoll, selectAvailableEkdrasilTools } from "./game-master-retrieval";
 
 const rules = {
   sourceId: "SRD_5_2_1",
@@ -31,6 +31,19 @@ const canon = {
 };
 
 describe("Open Dungeon Master retrieval adapted to Ekdrasil", () => {
+  it("forces gameplay tools after two retrieval rounds and limits further source searches", () => {
+    const names = (round: number, rules: number, canonCount: number) =>
+      selectAvailableEkdrasilTools(round, rules, canonCount).map((tool) => tool.function.name);
+    expect(names(0, 0, 0)).toContain("search_dnd_rules");
+    expect(names(0, 0, 0)).toContain("search_ekdrasil_canon");
+    expect(names(2, 0, 2)).toContain("prepare_player_attack");
+    expect(names(2, 0, 2)).toContain("search_dnd_rules");
+    expect(names(2, 0, 2)).not.toContain("search_ekdrasil_canon");
+    expect(names(3, 1, 2)).toContain("prepare_player_attack");
+    expect(names(3, 1, 2)).not.toContain("search_dnd_rules");
+    expect(names(3, 1, 2)).not.toContain("search_ekdrasil_canon");
+  });
+
   it("retrieves source-attributed D&D 2024 excerpts", () => {
     const result = executeEkdrasilReadTool("search_dnd_rules", JSON.stringify({ query: "attack roll armor class" }), rules, canon);
     expect(result.source).toBe("D&D 2024 / SRD 5.2.1");
