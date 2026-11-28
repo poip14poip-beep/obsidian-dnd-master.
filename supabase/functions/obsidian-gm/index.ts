@@ -3,7 +3,7 @@ import { DEEPSEEK_GAME_TURN_REASONING_EFFORT, GAME_TURN_MAX_OUTPUT_TOKENS, gameT
 import { parseDiceFormula, rollDiceFormula } from "./dice.ts";
 import { callWithEkdrasilReadTools, executeEkdrasilReadTool, type PreparedRoll } from "./game-master-retrieval.ts";
 import { ENGINE_BOUNDARY_RULES, ENGINE_BOUNDARY_CHECK, checkNarration, buildCorrectionPrompt, type GuardMessage } from "./engine-boundary.ts";
-import { appOwnedEkdrasilDate, isOpeningGameTurnPayload, isPendingActionContinuation, pinActionTurnToAppDate } from "./game-turn-mode.ts";
+import { appOwnedEkdrasilDate, buildPendingRollContinuation, isOpeningGameTurnPayload, isPendingActionContinuation, pinActionTurnToAppDate } from "./game-turn-mode.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_PUBLISHABLE_KEY =
@@ -831,7 +831,7 @@ Deno.serve(async (req: Request) => {
     }
     const isOpeningRequest = isOpeningGameTurnPayload(parsedTurnInput);
     actionCalendarDate = appOwnedEkdrasilDate(parsedTurnInput);
-    const completedRolls = isRecord(parsedTurnInput) && Array.isArray(parsedTurnInput.completedRolls)
+    let completedRolls = isRecord(parsedTurnInput) && Array.isArray(parsedTurnInput.completedRolls)
       ? parsedTurnInput.completedRolls : [];
     if (isOpeningRequest && completedRolls.length > 0) {
       return json({ error: { code: "OPENING_CANNOT_RESUME_DICE", message: "Вступительная сцена не продолжает игровые броски. Заверши или восстанови действие в его кампании." } }, 409, cors);
@@ -847,7 +847,7 @@ Deno.serve(async (req: Request) => {
         return json({ error: { code: "PENDING_TURN_STORAGE_UNAVAILABLE", message: error instanceof Error ? error.message : "Хранилище ожидающего хода недоступно." } }, 503, cors);
       }
     }
-    const submittedAction = isRecord(parsedTurnInput) && typeof parsedTurnInput.action === "string"
+    let submittedAction = isRecord(parsedTurnInput) && typeof parsedTurnInput.action === "string"
       ? parsedTurnInput.action.trim()
       : "";
     if (pendingTurn && !isPendingActionContinuation(
@@ -860,8 +860,27 @@ Deno.serve(async (req: Request) => {
     const storedRolls = pendingTurn && Array.isArray(pendingTurn.completed_rolls)
       ? pendingTurn.completed_rolls.filter(isRecord)
       : [];
+    // If the page was reloaded after the server saved a roll, rebuild the exact
+    // continuation from the server-owned pending turn and verified roll record.
+    // The player only needs to resubmit the original action; no new roll occurs.
+    if (pendingTurn && storedRolls.length > 0 && completedRolls.length === 0 &&
+        submittedAction === pendingTurn.player_action) {
+      const latestStoredRoll = storedRolls[storedRolls.length - 1];
+      const continuation = buildPendingRollContinuation(
+        pendingTurn.player_action,
+        pendingTurn.turn_payload,
+        latestStoredRoll,
+      );
+      if (continuation && isRecord(parsedTurnInput)) {
+        parsedTurnInput.action = continuation;
+        parsedTurnInput.completedRolls = storedRolls;
+        inputText = JSON.stringify(parsedTurnInput);
+        submittedAction = continuation;
+        completedRolls = storedRolls;
+      }
+    }
     if (pendingTurn && storedRolls.length > 0 && completedRolls.length === 0) {
-      return json({ error: { code: "STORED_ROLLS_MUST_RESUME", message: "В ожидающем ходе уже сохранён результат броска. Восстанови его и продолжи то же действие." } }, 409, cors);
+      return json({ error: { code: "STORED_ROLLS_MUST_RESUME", message: "В ожидающем ходе уже сохранён результат броска, но его нельзя безопасно связать с текущей проверкой. Обратись к восстановлению хода." } }, 409, cors);
     }
     // A retry of the same action before the player has rolled must return the
     // already-saved turn/challenge, not re-run the model or repeat server NPC rolls.
