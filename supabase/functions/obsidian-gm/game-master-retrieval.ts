@@ -846,10 +846,22 @@ export async function callWithEkdrasilReadTools(options: {
       // Some providers return a pending roll in their structured answer without
       // invoking the deterministic preparation tool. Never trust that roll:
       // bind it to a server-prepared check/attack before issuing a challenge.
-      const finalBody: JsonRecord = { ...options.requestBody, messages };
-      delete finalBody.tools;
-      delete finalBody.tool_choice;
-      let finalResult = await send(finalBody);
+      // Tool-enabled providers can return final structured JSON directly.
+      // Reuse it when valid instead of spending another model round-trip just
+      // to resend the same conversation without tools.
+      const firstContent = typeof message.content === "string" ? message.content : "";
+      let firstContentIsJson = false;
+      try {
+        const candidate = JSON.parse(firstContent);
+        firstContentIsJson = Boolean(candidate && typeof candidate === "object" && !Array.isArray(candidate));
+      } catch { /* ask for a strict final response below */ }
+      let finalResult = result;
+      if (!firstContentIsJson) {
+        const finalBody: JsonRecord = { ...options.requestBody, messages };
+        delete finalBody.tools;
+        delete finalBody.tool_choice;
+        finalResult = await send(finalBody);
+      }
       if (!finalResult.response.ok) {
         return { ...finalResult, toolCalls, exhausted: false, preparedRoll, serverRolls, conversation: messages };
       }
