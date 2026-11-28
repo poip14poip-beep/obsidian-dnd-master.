@@ -196,3 +196,12 @@ The v94 deployment is an integration milestone, not final acceptance of the comp
 - Supabase Edge Function `obsidian-gm` deployed as **version 98**, ACTIVE, JWT verification enabled, using the exact five source files from `cloud-api-client`.
 - Supabase static-host build/publication succeeded (workflow run `46187295321`). GitHub Pages deployment is independent; app-side rest UI had already passed and published in the preceding successful deployment.
 - **Android end-to-end acceptance is still pending.** The server engine and app build have passed automated gates, but an actual live-campaign session must still verify player dice UI, NPC auto-rolls, travel, conditions, and rest persistence.
+
+## Missing clarification question fix — 2026-11-29
+
+- Android screenshot exposed a dead-end error: the model returned `needsClarification=true` with an empty `clarificationQuestion`; client-side validation rejected the entire response instead of showing a question.
+- `validateTurn` now repairs that incomplete pause with a clear player-facing question. The turn remains non-committable and does not advance time or mutate campaign state until the player responds.
+- Added a regression test for the exact malformed response.
+- CI on `cloud-api-client` commit `199c0cf7f6f20b14983d06d55734226e3c07c041`: SUCCESS — app tests and Edge Function tests passed; TypeScript and production build passed.
+- Static-host publication and GitHub Pages deployment both completed successfully (workflow runs `46189890868` and `46189890849`).
+- No Edge Function redeployment required; the fix is in the client turn validator.
