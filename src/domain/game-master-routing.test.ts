@@ -30,10 +30,10 @@ describe("Obsidian GM model routing", () => {
     ]);
   });
 
-  it("keeps high-impact game turns on the reliable DeepSeek/Gemini route", () => {
+  it("prioritizes Gemini for high-impact turns after observed DeepSeek timeouts", () => {
     expect(selectGameMasterModelOrder({ ...normalTurn, highImpactTurn: true })).toEqual([
-      "deepseek/deepseek-v4.1-flash",
       "google/gemini-4-argon",
+      "deepseek/deepseek-v4.1-flash",
     ]);
   });
 
