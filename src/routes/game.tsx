@@ -652,6 +652,24 @@ function GamePage() {
         </div>
       )}
 
+      {completedPlayerRolls.length > 0 && !gmTurn && !gmBusy && !draftReady && pendingAction.trim() && (
+        <section className="panel-surface space-y-2 border-primary/40 p-3" aria-live="polite">
+          <p className="text-sm font-semibold">Бросок уже сохранён. Действие ещё не завершено.</p>
+          <p className="text-xs text-muted-foreground">Продолжи именно исходное действие: мастер получит сохранённый результат, без повторного броска.</p>
+          <Button
+            type="button"
+            className="w-full"
+            onClick={() => void handleResolveAction(
+              pendingAction,
+              true,
+              completedPlayerRolls,
+              originalPlayerIntent || playerAction || pendingAction,
+            )}
+          >
+            <Dices className="mr-2 h-4 w-4" />Продолжить ожидающее действие
+          </Button>
+        </section>
+      )}
       {gmError && <div role="alert" className="panel-surface flex items-start gap-2 border-status-danger/50 bg-status-danger-bg/40 p-3 text-sm text-status-danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{gmError}</span></div>}
       {lastStorageError && <div role="alert" className="panel-surface text-sm text-status-danger">{lastStorageError}</div>}
       {gmBusy && <div className="flex items-center justify-center gap-2 py-2 text-xs text-muted-foreground"><span className="h-2 w-2 animate-pulse rounded-full bg-primary" />Мастер обрабатывает запрос…</div>}
