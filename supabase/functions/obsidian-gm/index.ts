@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
+import { isCampaignOpeningRequest } from "./request-routing.ts";
 import { DEEPSEEK_GAME_TURN_REASONING_EFFORT, GAME_TURN_MAX_OUTPUT_TOKENS, gameTurnAttemptTimeoutMs, measureGameTurnInput, selectCanonExcerpts, selectGameMasterModelOrder, selectGameplayRuleExcerpts, validateGameTurnSemantics, validatePendingRollNarration, type GameMasterModelId } from "./model-routing.ts";
 import { parseDiceFormula, rollDiceFormula } from "./dice.ts";
 import { callWithEkdrasilReadTools, executeEkdrasilReadTool, type PreparedRoll } from "./game-master-retrieval.ts";
@@ -827,16 +828,26 @@ Deno.serve(async (req: Request) => {
         !Array.isArray(parsedTurnInput.completedRolls)) {
       return json({ error: { code: "INVALID_COMPLETED_ROLLS", message: "Список завершённых бросков имеет неверный формат." } }, 400, cors);
     }
+    const isOpeningGameTurn = isCampaignOpeningRequest(parsedTurnInput);
     const completedRolls = isRecord(parsedTurnInput) && Array.isArray(parsedTurnInput.completedRolls)
       ? parsedTurnInput.completedRolls : [];
+    if (isOpeningGameTurn && completedRolls.length > 0) {
+      return json({ error: { code: "OPENING_CANNOT_RESUME_DICE", message: "Вступительная сцена не является действием персонажа и не может продолжать старый бросок." } }, 400, cors);
+    }
     if (completedRolls.length > 5) {
       return json({ error: { code: "TOO_MANY_COMPLETED_ROLLS", message: "За один ход можно передать не более пяти результатов бросков." } }, 400, cors);
     }
+    // Campaign opening is a separate lifecycle operation, not a player action.
+    // A stale pending action from a previous/failed campaign start must never
+    // block the OPENING request. The previous pending record is retired only
+    // after the opening response has been validated successfully below.
     let pendingTurn: PendingGmTurn | null = null;
-    try {
-      pendingTurn = await getPendingGmTurn(authData.user.id);
-    } catch (error) {
-      return json({ error: { code: "PENDING_TURN_STORAGE_UNAVAILABLE", message: error instanceof Error ? error.message : "Хранилище ожидающего хода недоступно." } }, 503, cors);
+    if (!isOpeningGameTurn) {
+      try {
+        pendingTurn = await getPendingGmTurn(authData.user.id);
+      } catch (error) {
+        return json({ error: { code: "PENDING_TURN_STORAGE_UNAVAILABLE", message: error instanceof Error ? error.message : "Хранилище ожидающего хода недоступно." } }, 503, cors);
+      }
     }
     const submittedAction = isRecord(parsedTurnInput) && typeof parsedTurnInput.action === "string"
       ? parsedTurnInput.action.trim()
@@ -1195,13 +1206,6 @@ Deno.serve(async (req: Request) => {
     { role: "user", content: modelInputText },
   ];
 
-  const isOpeningGameTurn = (() => {
-    if (!isGameTurnRequest) return false;
-    try {
-      const parsed = JSON.parse(inputText);
-      return isRecord(parsed) && parsed.mode === "OPENING";
-    } catch { return false; }
-  })();
   const failures: string[] = [];
   for (const [attemptIndex, attempt] of orderedModelAttempts.entries()) {
     try {
