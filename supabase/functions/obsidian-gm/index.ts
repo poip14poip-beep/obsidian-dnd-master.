@@ -3,7 +3,7 @@ import { DEEPSEEK_GAME_TURN_REASONING_EFFORT, GAME_TURN_MAX_OUTPUT_TOKENS, gameT
 import { parseDiceFormula, rollDiceFormula } from "./dice.ts";
 import { callWithEkdrasilReadTools, executeEkdrasilReadTool, type PreparedRoll } from "./game-master-retrieval.ts";
 import { ENGINE_BOUNDARY_RULES, ENGINE_BOUNDARY_CHECK, checkNarration, buildCorrectionPrompt, type GuardMessage } from "./engine-boundary.ts";
-import { appOwnedEkdrasilDate, buildPendingRollContinuation, isOpeningGameTurnPayload, isPendingActionContinuation, pinActionTurnToAppDate } from "./game-turn-mode.ts";
+import { appOwnedEkdrasilDate, buildPendingRollContinuation, isOpeningGameTurnPayload, isPendingActionContinuation, isPendingActionReplacement, pinActionTurnToAppDate } from "./game-turn-mode.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_PUBLISHABLE_KEY =
@@ -239,13 +239,17 @@ async function recordPendingGmRoll(
   return data === true;
 }
 
-async function clearPendingGmTurn(userId: string, pendingId?: string): Promise<void> {
+async function clearPendingGmTurn(userId: string, pendingId?: string): Promise<boolean> {
   const client = createServiceClient();
-  const { error } = await client.rpc("obsidian_clear_gm_pending_turn", {
+  const { data, error } = await client.rpc("obsidian_clear_gm_pending_turn", {
     p_owner_id: userId,
     p_pending_id: pendingId ?? null,
   });
-  if (error) console.error("[obsidian-gm] pending-turn clear failed", { message: error.message });
+  if (error) {
+    console.error("[obsidian-gm] pending-turn clear failed", { message: error.message });
+    return false;
+  }
+  return data === true;
 }
 
 function playerCharacterFromInput(inputText: string): JsonRecord | null {
@@ -855,7 +859,27 @@ Deno.serve(async (req: Request) => {
       submittedAction,
       completedRolls.length,
     )) {
-      return json({ error: { code: "PENDING_TURN_MUST_RESUME", message: "Сначала продолжи ожидающее действие или заверши его. Начать другое действие до разрешения броска нельзя." } }, 409, cors);
+      if (!isPendingActionReplacement(pendingTurn.player_action, submittedAction, completedRolls.length)) {
+        return json({ error: { code: "PENDING_TURN_MUST_RESUME", message: "Продолжи ожидающее действие или введи новое намерение игрока." } }, 409, cors);
+      }
+      // The player has explicitly changed their mind. Abandon the old pending
+      // action (and its already-rolled result) rather than applying that result
+      // to a different action. Only proceed after the owner-scoped clear succeeds.
+      const abandonedPendingId = pendingTurn.pending_id;
+      const cleared = await clearPendingGmTurn(authData.user.id, abandonedPendingId);
+      if (!cleared) {
+        return json({ error: { code: "PENDING_TURN_REPLACEMENT_FAILED", message: "Не удалось отменить предыдущее действие. Новое действие не запускалось; попробуй ещё раз." } }, 503, cors);
+      }
+      console.log("[obsidian-gm] player replaced unresolved action", {
+        userId: authData.user.id,
+        abandonedPendingId,
+      });
+      pendingTurn = null;
+      completedRolls = [];
+      if (isRecord(parsedTurnInput)) {
+        parsedTurnInput.completedRolls = [];
+        inputText = JSON.stringify(parsedTurnInput);
+      }
     }
     const storedRolls = pendingTurn && Array.isArray(pendingTurn.completed_rolls)
       ? pendingTurn.completed_rolls.filter(isRecord)
