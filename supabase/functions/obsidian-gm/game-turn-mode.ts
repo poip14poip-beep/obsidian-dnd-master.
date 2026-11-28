@@ -47,6 +47,16 @@ export function isPendingActionContinuation(
   return continuation.startsWith("\n\nПЕРВОНАЧАЛЬНОЕ РЕШЕНИЕ МАСТЕРА О ПРОВЕРКЕ");
 }
 
+/** A distinct non-empty player action explicitly replaces the unresolved intent. */
+export function isPendingActionReplacement(
+  storedAction: string,
+  submittedAction: string,
+  completedRollCount: number,
+): boolean {
+  return submittedAction.trim().length > 0 &&
+    !isPendingActionContinuation(storedAction, submittedAction, completedRollCount);
+}
+
 /** Rebuild the trusted continuation transcript from a server-persisted roll after a client reload. */
 export function buildPendingRollContinuation(
   storedAction: string,
