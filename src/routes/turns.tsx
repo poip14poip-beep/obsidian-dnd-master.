@@ -286,20 +286,18 @@ function TurnsPage() {
                   <div key={index} className="space-y-1 rounded border border-border/60 p-2">
                     <p className="text-xs">{roll.label}: {roll.formula} · {roll.result}</p>
                     {roll.result === "ОЖИДАЕТСЯ БРОСОК ИГРОКА" && (
-                      {(() => {
-                        const pendingIndex = gmTurn.rolls.filter((item) => item.result === "ОЖИДАЕТСЯ БРОСОК ИГРОКА").findIndex((item) => item === roll);
-                        const answer = rollAnswers[pendingIndex];
-                        return (
-                          <div className="space-y-2">
-                            {answer && <p className="mono-code text-sm text-status-verified">Результат: {answer}</p>}
-                            <Button type="button" variant="outline" className="touch-target w-full"
-                              disabled={Boolean(answer)}
-                              onClick={() => handleRollForPlayer(pendingIndex, roll.formula)}>
-                              <Dices className="mr-2 h-4 w-4" /> {answer ? "Бросок выполнен" : "Бросить кубик"}
-                            </Button>
-                          </div>
-                        );
-                      })()}
+                      <div className="space-y-2">
+                        {rollAnswers[gmTurn.rolls.filter((item) => item.result === "ОЖИДАЕТСЯ БРОСОК ИГРОКА").findIndex((item) => item === roll)] && (
+                          <p className="mono-code text-sm text-status-verified">
+                            Результат: {rollAnswers[gmTurn.rolls.filter((item) => item.result === "ОЖИДАЕТСЯ БРОСОК ИГРОКА").findIndex((item) => item === roll)]}
+                          </p>
+                        )}
+                        <Button type="button" variant="outline" className="touch-target w-full"
+                          disabled={Boolean(rollAnswers[gmTurn.rolls.filter((item) => item.result === "ОЖИДАЕТСЯ БРОСОК ИГРОКА").findIndex((item) => item === roll)])}
+                          onClick={() => handleRollForPlayer(gmTurn.rolls.filter((item) => item.result === "ОЖИДАЕТСЯ БРОСОК ИГРОКА").findIndex((item) => item === roll), roll.formula)}>
+                          <Dices className="mr-2 h-4 w-4" /> {rollAnswers[gmTurn.rolls.filter((item) => item.result === "ОЖИДАЕТСЯ БРОСОК ИГРОКА").findIndex((item) => item === roll)] ? "Бросок выполнен" : "Бросить кубик"}
+                        </Button>
+                      </div>
                     )}
                   </div>
                 ))}
