@@ -886,7 +886,7 @@ Deno.serve(async (req: Request) => {
       const choices = Array.isArray(root.choices) ? root.choices : [];
       const choice = isRecord(choices[0]) ? choices[0] : {};
       const message = isRecord(choice.message) ? choice.message : {};
-      const content = outputText(message);
+      let content = outputText(message);
       if (!content || choice.finish_reason === "length") {
         const failure = `${attempt.id}: empty or truncated output (finish_reason=${String(choice.finish_reason ?? "unknown")}, completion_tokens=${String(isRecord(root.usage) ? root.usage.completion_tokens ?? "unknown" : "unknown")})`;
         console.warn("[obsidian-gm] model output rejected", { model: attempt.id, reason: failure, responseChars: content.length });
