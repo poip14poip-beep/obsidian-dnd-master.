@@ -668,6 +668,23 @@ function GamePage() {
           >
             <Dices className="mr-2 h-4 w-4" />Продолжить ожидающее действие
           </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={() => {
+              setGmTurn(null);
+              setRollDisplay(null);
+              setCompletedPlayerRolls([]);
+              setPendingAction("");
+              setOriginalPlayerIntent("");
+              setPlayerAction("");
+              setGmError(null);
+            }}
+          >
+            <RefreshCw className="mr-2 h-4 w-4" />Передумал — отменить и выбрать другое действие
+          </Button>
+          <p className="text-xs text-muted-foreground">Старый результат не будет перенесён на новое действие. При отправке нового намерения сервер отменит старое ожидание.</p>
         </section>
       )}
       {gmError && <div role="alert" className="panel-surface flex items-start gap-2 border-status-danger/50 bg-status-danger-bg/40 p-3 text-sm text-status-danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{gmError}</span></div>}
