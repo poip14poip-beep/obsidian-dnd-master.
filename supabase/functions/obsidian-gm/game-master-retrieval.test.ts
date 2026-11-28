@@ -97,6 +97,22 @@ describe("Open Dungeon Master retrieval adapted to Ekdrasil", () => {
     expect(result.payload).toEqual(final);
   });
 
+  it("reuses valid JSON from the tool-enabled response without a second provider call", async () => {
+    const final = { choices: [{ message: { role: "assistant", content: JSON.stringify({ narration: "Действие разрешено.", rolls: [] }) } }] };
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify(final), { status: 200 }));
+    const result = await callWithEkdrasilReadTools({
+      fetcher: fetcher as unknown as typeof fetch,
+      url: "https://example.test",
+      headers: {},
+      requestBody: { model: "test", messages: [], response_format: { type: "json_schema" } },
+      enabled: true,
+      rules,
+      canon,
+    });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(result.payload).toEqual(final);
+  });
+
   it("still requests strict JSON when the model does not need retrieval", async () => {
     const first = { choices: [{ message: { role: "assistant", content: "Не требуется поиск." } }] };
     const final = { choices: [{ message: { role: "assistant", content: JSON.stringify({ ok: true }) } }] };
