@@ -46,3 +46,49 @@ export function isPendingActionContinuation(
   const continuation = submittedAction.slice(storedAction.length);
   return continuation.startsWith("\n\nПЕРВОНАЧАЛЬНОЕ РЕШЕНИЕ МАСТЕРА О ПРОВЕРКЕ");
 }
+
+/** Rebuild the trusted continuation transcript from a server-persisted roll after a client reload. */
+export function buildPendingRollContinuation(
+  storedAction: string,
+  turn: Record<string, unknown>,
+  completedRoll: Record<string, unknown>,
+): string | null {
+  const pendingRolls = Array.isArray(turn.rolls) ? turn.rolls.filter(
+    (item): item is Record<string, unknown> => typeof item === "object" && item !== null && !Array.isArray(item),
+  ) : [];
+  const pending = pendingRolls.find((item) =>
+    item.result === "ОЖИДАЕТСЯ БРОСОК ИГРОКА" && item.roller === "PLAYER",
+  );
+  if (!pending || pending.label !== completedRoll.label || pending.formula !== completedRoll.formula ||
+      pending.dc !== completedRoll.dc || pending.targetType !== completedRoll.targetType ||
+      completedRoll.roller !== "PLAYER" || !Array.isArray(completedRoll.dice) ||
+      !Number.isInteger(completedRoll.modifier) || !Number.isInteger(completedRoll.total) ||
+      typeof completedRoll.success !== "boolean" && completedRoll.success !== null) return null;
+  const dice = completedRoll.dice.filter(
+    (item): item is Record<string, unknown> => typeof item === "object" && item !== null && !Array.isArray(item),
+  );
+  if (dice.length !== completedRoll.dice.length || !dice.every((die) =>
+    Number.isInteger(die.value) && Number.isInteger(die.sides) && typeof die.kept === "boolean"
+  )) return null;
+  const checkContext = {
+    label: pending.label,
+    formula: pending.formula,
+    dc: pending.dc,
+    targetType: pending.targetType,
+    success: completedRoll.success,
+    mechanics: turn.mechanics,
+    consequences: turn.consequences,
+    spatialAccounting: turn.spatialAccounting,
+    nextAction: turn.nextAction,
+  };
+  const diceText = dice.map((die) => `d${die.sides}:${die.value}${die.kept ? "" : " (не учитывается)"}`).join(", ");
+  const modifier = completedRoll.modifier as number;
+  const total = completedRoll.total as number;
+  const formula = String(completedRoll.formula);
+  const label = String(completedRoll.label);
+  const targetType = String(completedRoll.targetType);
+  const dc = typeof completedRoll.dc === "number" ? completedRoll.dc : "UNKNOWN";
+  const successText = completedRoll.success === null ? "сложность не задана" : completedRoll.success ? "УСПЕХ" : "ПРОВАЛ";
+  const rollerText = "ФАКТИЧЕСКИЙ БРОСОК ИГРОКА ЗА ГЛАВНОГО ГЕРОЯ";
+  return `${storedAction}\n\nПЕРВОНАЧАЛЬНОЕ РЕШЕНИЕ МАСТЕРА О ПРОВЕРКЕ (НЕ ПЕРЕСМАТРИВАТЬ И НЕ МЕНЯТЬ DC): ${JSON.stringify(checkContext)}\n${rollerText}: ${label}; формула ${formula}; результаты костей [${diceText}]; модификатор ${modifier >= 0 ? "+" : ""}${modifier}; итог ${total}. Это единственный результат броска. Примени именно первоначальное решение и правила D&D 2024; не меняй DC, не пересчитывай бонус, не проси повторить бросок и продолжи исходное действие.\n\nЗАФИКСИРОВАННЫЙ РЕЗУЛЬТАТ ПРОВЕРКИ: ${targetType === "AC" ? "AC " : targetType === "DC" ? "DC " : "цель "}${dc}; ${successText}. Не меняй DC и не пересчитывай бонус.`;
+}
