@@ -17,7 +17,7 @@ export function appOwnedEkdrasilDate(value: unknown): string | null {
   if (root.mode === "OPENING" || !snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return null;
   const world = snapshot as Record<string, unknown>;
   if (typeof world.calendarSystem !== "string" ||
-      !/календарь экдрасиля 2\\.4/i.test(world.calendarSystem) ||
+      !/календарь экдрасиля 2\.4/i.test(world.calendarSystem) ||
       typeof world.currentInGameDate !== "string" ||
       !world.currentInGameDate.trim()) return null;
   return world.currentInGameDate;
