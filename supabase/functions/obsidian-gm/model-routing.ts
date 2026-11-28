@@ -62,8 +62,9 @@ export function selectGameplayRuleExcerpts(
 }
 
 export function gameTurnAttemptTimeoutMs(attemptIndex: number): number {
-  // Keep the complete two-provider path inside the mobile/edge request window.
-  return attemptIndex <= 0 ? 35_000 : 20_000;
+  // Reserve time for retrieval, validation, persistence and the second provider.
+  // The full two-provider budget is 42s, leaving room inside the mobile 60s deadline.
+  return attemptIndex <= 0 ? 26_000 : 16_000;
 }
 
 
