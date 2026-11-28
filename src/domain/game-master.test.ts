@@ -576,8 +576,8 @@ The Attack action weapon attack initiative attack roll begins. ${"Unbroken rule 
 });
 
 
-describe("canonical calendar validation in game master", () => {
-  it("requires the model to preserve the current canonical date until the app commits elapsed time", async () => {
+describe("canonical calendar ownership in game master", () => {
+  it("pins every action to the persisted date and leaves elapsed-time advancement to the app", async () => {
     const date = "30 Морн, 2000 год · 23:30 · Календарь Экдрасиля 2.4";
     const calendarContext = {
       ...context,
@@ -585,11 +585,26 @@ describe("canonical calendar validation in game master", () => {
     };
     const valid = { ...validTurn, timeDeltaMinutes: 15, newInGameDate: date };
     const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ output_text: JSON.stringify(valid) }), { status: 200 }));
-    await expect(resolvePlayerAction("test-user-jwt", calendarContext, testOptions(fetcher as unknown as typeof fetch))).resolves.toBeDefined();
+    const validResult = await resolvePlayerAction("test-user-jwt", calendarContext, testOptions(fetcher as unknown as typeof fetch));
+    expect(validResult.turn.newInGameDate).toBe(date);
+    expect(validResult.turn.timeDeltaMinutes).toBe(15);
 
-    const invalid = { ...valid, newInGameDate: "Межгодовой день 1, 2000 год · 00:15 · Календарь Экдрасиля 2.4" };
-    const invalidFetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ output_text: JSON.stringify(invalid) }), { status: 200 }));
-    await expect(resolvePlayerAction("test-user-jwt", calendarContext, testOptions(invalidFetcher as unknown as typeof fetch)))
-      .rejects.toMatchObject({ code: "CALENDAR_DELTA_MISMATCH" });
+    // A model-generated date drift must not discard an otherwise valid action
+    // or attack. The app computes the next date from elapsed minutes on commit.
+    const drifted = { ...valid, newInGameDate: "Межгодовой день 1, 2000 год · 00:15 · Календарь Экдрасиля 2.4" };
+    const driftedFetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ output_text: JSON.stringify(drifted) }), { status: 200 }));
+    const driftedResult = await resolvePlayerAction("test-user-jwt", calendarContext, testOptions(driftedFetcher as unknown as typeof fetch));
+    expect(driftedResult.turn.newInGameDate).toBe(date);
+    expect(driftedResult.turn.timeDeltaMinutes).toBe(15);
+  });
+
+  it("still rejects a malformed persisted campaign date", async () => {
+    const invalidContext = {
+      ...context,
+      world: { ...context.world, calendarSystem: "Календарь Экдрасиля 2.4", currentInGameDate: "неверная дата" },
+    };
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ output_text: JSON.stringify(validTurn) }), { status: 200 }));
+    await expect(resolvePlayerAction("test-user-jwt", invalidContext, testOptions(fetcher as unknown as typeof fetch)))
+      .rejects.toMatchObject({ code: "WORLD_CALENDAR_DATE_INVALID" });
   });
 });
