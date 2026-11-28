@@ -11,7 +11,11 @@ export function isOpeningGameTurnPayload(value: unknown): boolean {
 export function appOwnedEkdrasilDate(value: unknown): string | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const root = value as Record<string, unknown>;
-  // GAME_TURN input is serialized from resolvePlayerAction(): its campaign snapshot is named "campaign".\n  // Accept "world" as a compatibility alias for older/internal callers.\n  const snapshot = root.campaign ?? root.world;\n  if (root.mode === "OPENING" || !snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return null;\n  const world = snapshot as Record<string, unknown>;
+  // GAME_TURN input is serialized from resolvePlayerAction(): its campaign snapshot is named "campaign".
+  // Accept "world" as a compatibility alias for older/internal callers.
+  const snapshot = root.campaign ?? root.world;
+  if (root.mode === "OPENING" || !snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return null;
+  const world = snapshot as Record<string, unknown>;
   if (typeof world.calendarSystem !== "string" ||
       !/календарь экдрасиля 2\\.4/i.test(world.calendarSystem) ||
       typeof world.currentInGameDate !== "string" ||
