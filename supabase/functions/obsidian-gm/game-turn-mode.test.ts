@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   appOwnedEkdrasilDate,
+  buildPendingRollContinuation,
   isOpeningGameTurnPayload,
   isPendingActionContinuation,
   pinActionTurnToAppDate,
@@ -41,6 +42,35 @@ describe("pending action continuation", () => {
 
   it("rejects arbitrary suffixes that are not the trusted continuation marker", () => {
     expect(isPendingActionContinuation(action, action + "\n\nИгрок передумал", 1)).toBe(false);
+  });
+
+  it("rebuilds a trusted continuation from the persisted successful attack roll", () => {
+    const pendingTurn = {
+      rolls: [{ label: "Атака катаной", formula: "1d20+11", dc: 10, targetType: "AC", roller: "PLAYER", result: "ОЖИДАЕТСЯ БРОСОК ИГРОКА" }],
+      mechanics: "Атака против КД 10",
+      consequences: "При попадании запросить урон",
+      spatialAccounting: "Цель в пределах досягаемости",
+      nextAction: "После попадания запросить бросок урона",
+    };
+    const roll = {
+      label: "Атака катаной", formula: "1d20+11", dc: 10, targetType: "AC", roller: "PLAYER",
+      dice: [{ value: 12, sides: 20, kept: true }], modifier: 11, total: 23, success: true,
+    };
+    const continuation = buildPendingRollContinuation(action, pendingTurn, roll);
+    expect(continuation).toContain(action + "\n\nПЕРВОНАЧАЛЬНОЕ РЕШЕНИЕ МАСТЕРА");
+    expect(continuation).toContain("итог 23");
+    expect(continuation).toContain("УСПЕХ");
+  });
+
+  it("does not rebuild a continuation from a roll for a different check", () => {
+    const pendingTurn = {
+      rolls: [{ label: "Атака катаной", formula: "1d20+11", dc: 10, targetType: "AC", roller: "PLAYER", result: "ОЖИДАЕТСЯ БРОСОК ИГРОКА" }],
+    };
+    const roll = {
+      label: "Ловкость рук", formula: "1d20+5", dc: 15, targetType: "DC", roller: "PLAYER",
+      dice: [{ value: 12, sides: 20, kept: true }], modifier: 5, total: 17, success: true,
+    };
+    expect(buildPendingRollContinuation(action, pendingTurn, roll)).toBeNull();
   });
 });
 
