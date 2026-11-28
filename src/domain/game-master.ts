@@ -852,11 +852,16 @@ export async function resolvePlayerAction(sessionToken: string, context: GameMas
   }
   const isEkdrasilCalendar = /календарь экдрасиля 2\.4/i.test(context.world.calendarSystem);
   if (context.mode !== "OPENING" && isEkdrasilCalendar) {
+    // The app owns the canonical calendar clock. The model's date field is
+    // untrusted narrative output: even a harmless formatting/time drift must
+    // not reject an otherwise valid player action (especially a prepared
+    // attack). Validate the persisted campaign date, then pin the turn to it.
+    // The commit layer advances from startInGameDate + elapsedMinutes.
     const before = parseEkdrasilDateTime(context.world.currentInGameDate);
-    const after = parseEkdrasilDateTime(turn.newInGameDate);
-    if (before === null || after === null || after !== before) {
-      throw new GameMasterError("Для календаря Экдрасиля 2.4 мастер должен вернуть текущую дату без самостоятельного продвижения; приложение рассчитает её при сохранении хода.", "CALENDAR_DELTA_MISMATCH");
+    if (before === null) {
+      throw new GameMasterError("В сохранённом состоянии кампании некорректная дата календаря Экдрасиля 2.4. Исправь дату кампании перед продолжением.", "WORLD_CALENDAR_DATE_INVALID");
     }
+    turn = { ...turn, newInGameDate: context.world.currentInGameDate };
   } else if (context.mode !== "OPENING" && /technical calendar 1\.0/i.test(context.world.calendarSystem)) {
     const before = parseTechnicalDateTime(context.world.currentInGameDate);
     const after = parseTechnicalDateTime(turn.newInGameDate);
