@@ -482,7 +482,7 @@ Deno.serve(async (req: Request) => {
   if (isBiographyRequest || isIdentityRequest) actionText = inputText.toLowerCase();
   const mappedTerms: string[] = [];
   if (isIdentityRequest) mappedTerms.push("fighter","rogue","barbarian","character classes","background","species","origin feat","ability score");
-  if (/атак|удар|оруж|бой|инициатив|стреля|выстрел|стрельб|лук|арбалет|метательн/.test(actionText)) mappedTerms.push("attack", "combat", "weapon", "initiative", "attack roll", "ranged attack", "ranged weapon attack", "longbow", "shortbow", "crossbow", "ammunition");
+  if (/атак|удар|оруж|бой|инициатив|стреля|стрельн|выстрел|стрельб|лук|арбалет|метательн/.test(actionText)) mappedTerms.push("attack", "combat", "weapon", "initiative", "attack roll", "ranged attack", "ranged weapon attack", "longbow", "shortbow", "crossbow", "ammunition");
   if (/урон|поврежден/.test(actionText)) mappedTerms.push("damage", "damage roll", "resistance", "vulnerability");
   if (/спасброс|сопротив/.test(actionText)) mappedTerms.push("saving throw", "saving throws");
   if (/провер|навык|характеристик/.test(actionText)) mappedTerms.push("ability check", "d20 test", "skill");
@@ -503,7 +503,7 @@ Deno.serve(async (req: Request) => {
     "adventuring gear", "tools", "coins", "carrying capacity", "weight", "encumbrance",
     "spellcasting", "spells", "magic items", "languages", "hit points", "armor class"
   );
-  const isPlayerAttackAction = /стреля|выстрел|стрельб|пускаю.{0,24}стрел|выпускаю.{0,24}стрел|атак|наношу удар|бью.{0,24}(по|в)/i.test(actionText);
+  const isPlayerAttackAction = /стреля|стрельн|выстрел|стрельб|пуска\w*.{0,24}стрел|выпуска\w*.{0,24}стрел|атак|наношу удар|бью.{0,24}(по|в)/i.test(actionText);
   const ruleTerms = [...new Set([...actionText.split(/[^a-z0-9а-яё]+/i), ...mappedTerms].filter((term) => term.length > 3))];
   const selectedRules = ruleParagraphs
     .map((paragraph) => ({ paragraph, haystack: paragraph.toLowerCase() }))
@@ -766,7 +766,9 @@ Deno.serve(async (req: Request) => {
         turnAnalysisReport.requiresPlayerRoll = true;
       }
       if (isPlayerAttackAction && !playerRollContinuationReceived &&
-          (!Array.isArray(turnAnalysisReport.playerChecks) || turnAnalysisReport.playerChecks.length === 0)) {
+          (!Array.isArray(turnAnalysisReport.playerChecks) || turnAnalysisReport.playerChecks.length === 0 ||
+            !turnAnalysisReport.playerChecks.some((check) => isRecord(check) && typeof check.formula === "string" &&
+              /^(?:\d{1,2})?d\d{1,4}(?:[+-]\d{1,4})?$/i.test(check.formula.replace(/\s+/g, ""))))) {
         return json({ error: {
           code: "ATTACK_CHECK_NOT_RESOLVED",
           message: "Мастер распознал атаку, но не смог получить из листа персонажа подтверждённый бонус атаки. Бросок и игровой ход не созданы; проверь данные оружия и листа персонажа.",
@@ -933,7 +935,7 @@ Deno.serve(async (req: Request) => {
           !submittedPlayerRolls.some((submitted) => rollKey(check.checkType, check.formula) === rollKey(submitted.label, submitted.formula))
         );
         const analystRequiresNewRoll = turnAnalysisReport?.requiresPlayerRoll === true &&
-          (!playerRollContinuationReceived || analystChecks.length === 0 || unresolvedAnalystChecks.length > 0);
+          (!playerRollContinuationReceived || unresolvedAnalystChecks.length > 0);
         const pendingKeys = new Set(candidateRolls.filter((roll) => roll.result === "ОЖИДАЕТСЯ БРОСОК ИГРОКА").map((roll) => rollKey(roll.label, roll.formula)));
         const missingAnalystChecks = analystRequiresNewRoll ? unresolvedAnalystChecks.filter((check) => !pendingKeys.has(rollKey(check.checkType, check.formula)))  : [];
         if (analystRequiresNewRoll && unresolvedAnalystChecks.length === 0) { failures.push(`${attempt.id}: analyst required a player roll but supplied no unresolved check formula`); continue; }
