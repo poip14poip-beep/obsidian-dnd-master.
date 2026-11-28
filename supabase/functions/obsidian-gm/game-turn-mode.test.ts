@@ -4,6 +4,7 @@ import {
   buildPendingRollContinuation,
   isOpeningGameTurnPayload,
   isPendingActionContinuation,
+  isPendingActionReplacement,
   pinActionTurnToAppDate,
 } from "./game-turn-mode";
 
@@ -42,6 +43,16 @@ describe("pending action continuation", () => {
 
   it("rejects arbitrary suffixes that are not the trusted continuation marker", () => {
     expect(isPendingActionContinuation(action, action + "\n\nИгрок передумал", 1)).toBe(false);
+  });
+
+  it("recognizes a different non-empty action as an explicit replacement", () => {
+    expect(isPendingActionReplacement(action, "Убираю катану и достаю лук", 1)).toBe(true);
+  });
+
+  it("does not treat the original action or its verified continuation as a replacement", () => {
+    expect(isPendingActionReplacement(action, action, 0)).toBe(false);
+    expect(isPendingActionReplacement(action, action + marker + ": DC AC 10; УСПЕХ", 1)).toBe(false);
+    expect(isPendingActionReplacement(action, "   ", 0)).toBe(false);
   });
 
   it("rebuilds a trusted continuation from the persisted successful attack roll", () => {
