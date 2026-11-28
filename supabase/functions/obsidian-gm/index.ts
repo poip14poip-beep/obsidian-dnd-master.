@@ -1307,8 +1307,8 @@ Deno.serve(async (req: Request) => {
               : [];
           } catch { return []; }
         })(),
-        maxToolRounds: 8,
-        maxToolCalls: 16,
+        maxToolRounds: 5,
+        maxToolCalls: 10,
         timeoutMs: isGameTurnRequest ? gameTurnAttemptTimeoutMs(attemptIndex) : 18_000,
       });
       const upstream = modelCall.response;
