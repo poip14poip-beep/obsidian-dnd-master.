@@ -464,9 +464,16 @@ function extractOutputText(payload: unknown): string {
   }
   throw new GameMasterError("В ответе модели нет текстового результата.", "MISSING_OUTPUT_TEXT");
 }
-function validateTurn(value: unknown, knownLocations: LocationRecord[], knownNpcs: NpcRecord[], knownFactions: FactionRecord[], knownQuests: CampaignQuest[] = [], contextWorldEnvironment?: WorldEnvironment): GameMasterTurn {
+export function validateTurn(value: unknown, knownLocations: LocationRecord[], knownNpcs: NpcRecord[], knownFactions: FactionRecord[], knownQuests: CampaignQuest[] = [], contextWorldEnvironment?: WorldEnvironment): GameMasterTurn {
   if (!value || typeof value !== "object") throw new GameMasterError("Модель вернула некорректную структуру хода.", "INVALID_TURN");
   const turn = value as Record<string, unknown>;
+  // A clarification flag without an actual question is not a usable pause.
+  // Keep the turn safely non-committable, but repair the missing prompt so the
+  // player is never left with a red error and no way to continue.
+  if (turn["needsClarification"] === true &&
+      (typeof turn["clarificationQuestion"] !== "string" || !(turn["clarificationQuestion"] as string).trim())) {
+    turn["clarificationQuestion"] = "Уточни, пожалуйста: какое именно действие ты хочешь выполнить и какого результата ожидаешь? Опиши конкретный способ действия.";
+  }
   const strings = ["narration", "campaignMemory", "sensoryDescription", "spatialAccounting", "mechanics", "consequences", "resourceAccounting", "nextAction", "summary", "worldOutcome", "newInGameDate", "consequenceText", "clarificationQuestion"];
   if (strings.some((key) => typeof turn[key] !== "string") || !Number.isInteger(turn["timeDeltaMinutes"]) ||
     (turn["timeDeltaMinutes"] as number) < 0 || !Number.isInteger(turn["hpDelta"]) || (turn["newLocationId"] !== null && typeof turn["newLocationId"] !== "string") || typeof turn["needsClarification"] !== "boolean" ||
@@ -622,9 +629,6 @@ function validateTurn(value: unknown, knownLocations: LocationRecord[], knownNpc
   const hasPendingRoll = pendingPlayerRolls.length > 0;
   if (rolls.length > 5 || pendingPlayerRolls.length > 1) {
     throw new GameMasterError("В одном ходе допустимы не более пяти завершённых бросков и одного ожидающего броска игрока.", "MULTIPLE_PENDING_ROLLS");
-  }
-  if (turn["needsClarification"] && !(turn["clarificationQuestion"] as string).trim()) {
-    throw new GameMasterError("Мастер отметил необходимость уточнения, но не задал вопрос.", "MISSING_CLARIFICATION_QUESTION");
   }
   const hasCharacterDelta = (changes["inventory"] as unknown[]).length > 0 ||
     (changes["resources"] as unknown[]).length > 0 || (changes["conditions"] as unknown[]).length > 0 ||
