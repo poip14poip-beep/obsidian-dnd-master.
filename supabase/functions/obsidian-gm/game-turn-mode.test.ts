@@ -28,6 +28,14 @@ describe("server-owned Ekdrasil action date", () => {
     })).toBe(currentDate);
   });
 
+  it("reads the production resolvePlayerAction payload from campaign, not only world", () => {
+    expect(appOwnedEkdrasilDate({
+      mode: "ACTION",
+      action: "Обнажаю катану",
+      campaign: { calendarSystem: "Календарь Экдрасиля 2.4", currentInGameDate: currentDate },
+    })).toBe(currentDate);
+  });
+
   it("does not pin dates for OPENING, other calendars, or malformed snapshots", () => {
     expect(appOwnedEkdrasilDate({
       mode: "OPENING",
