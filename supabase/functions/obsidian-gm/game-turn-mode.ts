@@ -44,5 +44,5 @@ export function isPendingActionContinuation(
   if (submittedAction === storedAction) return true;
   if (completedRollCount < 1 || !submittedAction.startsWith(storedAction)) return false;
   const continuation = submittedAction.slice(storedAction.length);
-  return continuation.startsWith("\\n\\nПЕРВОНАЧАЛЬНОЕ РЕШЕНИЕ МАСТЕРА О ПРОВЕРКЕ");
+  return continuation.startsWith("\n\nПЕРВОНАЧАЛЬНОЕ РЕШЕНИЕ МАСТЕРА О ПРОВЕРКЕ");
 }
