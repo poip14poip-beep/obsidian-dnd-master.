@@ -945,7 +945,7 @@ Deno.serve(async (req: Request) => {
           console.log("[obsidian-gm] restored pending player roll from rules analyst", { model: attempt.id, checks: missingAnalystChecks.length });
         }
         const hasPendingPlayerRoll = (candidate.rolls as JsonRecord[]).some((roll) => roll.result === "ОЖИДАЕТСЯ БРОСОК ИГРОКА");
-        if (hasPendingPlayerRoll && candidate.needsClarification === true && !(typeof candidate.clarificationQuestion === "string" && candidate.clarificationQuestion.trim())) { candidate.needsClarification = false; candidate.clarificationQuestion = ""; content = JSON.stringify(candidate); }
+        if (candidate.needsClarification === true && (isPlayerAttackAction || !(typeof candidate.clarificationQuestion === "string" && candidate.clarificationQuestion.trim()))) { candidate.needsClarification = false; candidate.clarificationQuestion = ""; content = JSON.stringify(candidate); }
         if (hasPendingPlayerRoll) {
           const characterChanges = isRecord(candidate.characterChanges) ? candidate.characterChanges : {};
           const worldChanges = isRecord(candidate.worldChanges) ? candidate.worldChanges : {};
