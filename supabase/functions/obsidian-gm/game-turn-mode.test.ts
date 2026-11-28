@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   appOwnedEkdrasilDate,
   isOpeningGameTurnPayload,
+  isPendingActionContinuation,
   pinActionTurnToAppDate,
 } from "./game-turn-mode";
 
@@ -15,6 +16,31 @@ describe("isOpeningGameTurnPayload", () => {
     expect(isOpeningGameTurnPayload({ action: "Открываю дверь" })).toBe(false);
     expect(isOpeningGameTurnPayload(null)).toBe(false);
     expect(isOpeningGameTurnPayload([])).toBe(false);
+  });
+});
+
+describe("pending action continuation", () => {
+  const action = "Обнажаю катану , пронзаю его";
+  const marker = "\n\nПЕРВОНАЧАЛЬНОЕ РЕШЕНИЕ МАСТЕРА О ПРОВЕРКЕ";
+
+  it("accepts the original action unchanged", () => {
+    expect(isPendingActionContinuation(action, action, 0)).toBe(true);
+  });
+
+  it("accepts the same action with a verified roll transcript", () => {
+    expect(isPendingActionContinuation(action, action + marker + ": DC AC 10; УСПЕХ", 1)).toBe(true);
+  });
+
+  it("rejects a different action even if a completed roll is supplied", () => {
+    expect(isPendingActionContinuation(action, "Крадаю кошелёк" + marker + ": результат", 1)).toBe(false);
+  });
+
+  it("rejects an appended transcript when no completed roll is supplied", () => {
+    expect(isPendingActionContinuation(action, action + marker + ": результат", 0)).toBe(false);
+  });
+
+  it("rejects arbitrary suffixes that are not the trusted continuation marker", () => {
+    expect(isPendingActionContinuation(action, action + "\n\nИгрок передумал", 1)).toBe(false);
   });
 });
 
