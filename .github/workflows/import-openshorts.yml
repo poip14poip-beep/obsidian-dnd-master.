@@ -32,6 +32,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
           ffmpeg -hide_banner -loglevel error -y \
             -f lavfi -i "testsrc2=size=480x854:rate=24:duration=3" \
             -f lavfi -i "sine=frequency=440:duration=3" \
