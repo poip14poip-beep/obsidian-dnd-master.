@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101116"><title>ClipFactory</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,Arial,sans-serif;background:#101116;color:#f5f5f7}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#292044 0,transparent 35%),#101116}.wrap{max-width:900px;margin:auto;padding:28px 18px 60px}.brand{font-size:13px;letter-spacing:3px;color:#b49aff;font-weight:800}.hero{padding:30px 0 20px}h1{font-size:clamp(34px,7vw,58px);line-height:1;margin:14px 0}p{color:#aaaab8;line-height:1.55}.panel{background:#191a22;border:1px solid #30313d;border-radius:18px;padding:20px;margin:16px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}label{display:block;font-size:13px;color:#c9c8d3;margin:10px 0 7px}input,select,button{width:100%;border-radius:11px;padding:12px;background:#111219;border:1px solid #393a48;color:#fff;font:inherit}input[type=file]{font-size:13px}input[type=range]{padding:0;accent-color:#a88bff}button{background:#9b7aff;color:#17121f;border:0;font-weight:800;margin-top:12px;cursor:pointer}button:disabled{opacity:.45;cursor:wait}.muted{font-size:12px;color:#898997}.status{white-space:pre-wrap;background:#111219;border-radius:12px;padding:14px;color:#c9c3e9;font-size:13px;min-height:44px}.row{display:flex;align-items:center;gap:10px}.row input{width:auto}.pill{display:inline-block;background:#29233b;color:#c7b5ff;border-radius:30px;padding:6px 10px;font-size:11px}.download{display:block;color:#bda8ff;margin:8px 0;word-break:break-all}footer{color:#777;font-size:12px;padding-top:20px}
+</style></head><body><main class="wrap"><div class="brand">CLIPFACTORY / BROWSER EDITION</div><section class="hero"><span class="pill">Без сервера · Без ключей API</span><h1>Твои видео.<br>Твои Shorts.</h1><p>Нарезка и рекламный оверлей прямо в браузере. Исходники не отправляются на сервер. На телефоне обработка длинных роликов может занять много времени.</p></section>
+<section class="panel"><h2>01 / Исходное видео</h2><label>Выбери исходный MP4</label><input id="source" type="file" accept="video/mp4,video/*"><div class="grid"><div><label>Начало фрагмента, сек.</label><input id="start" type="number" min="0" value="0"></div><div><label>Длительность, сек.</label><input id="duration" type="number" min="1" max="180" value="30"></div></div><p class="muted">Пока выбираешь фрагмент вручную. Автоматический AI-поиск моментов будет отдельным этапом.</p></section>
+<section class="panel"><h2>02 / Реклама</h2><label>Рекламный MP4 (необязательно)</label><input id="ad" type="file" accept="video/mp4,video/*"><div class="grid"><div><label>Режим фона</label><select id="mode"><option value="opaque">Обычный прямоугольник</option><option value="chroma">Удалить зелёный фон</option></select></div><div><label>Позиция</label><select id="position"><option value="bottomright">Справа внизу</option><option value="bottomleft">Слева внизу</option><option value="topright">Справа вверху</option><option value="topleft">Слева вверху</option></select></div><div><label>Ширина рекламы: <span id="scaleval">30%</span></label><input id="scale" type="range" min="15" max="60" value="30"></div><div><label>Задержка рекламы, сек.</label><input id="delay" type="number" min="0" value="2"></div></div><p class="muted">Звук рекламного файла будет отключён. Сохраняется звук исходного видео.</p></section>
+<section class="panel"><h2>03 / Субтитры</h2><label>Файл субтитров SRT (необязательно)</label><input id="srt" type="file" accept=".srt,text/plain"><p class="muted">Автораспознавание речи пока не подключено. Можно загрузить готовый SRT.</p></section>
+<section class="panel"><h2>04 / Экспорт</h2><button id="go">Загрузить движок и создать клип</button><div id="status" class="status" style="margin-top:14px">Ожидаю видео. Для первого запуска потребуется загрузить FFmpeg WebAssembly (около нескольких десятков мегабайт).</div><div id="result"></div><p class="muted">Важно: это первая браузерная версия. Лучше тестировать на коротком ролике до 1 минуты. На Android браузер может закрыть вкладку при нехватке памяти.</p></section><footer>ClipFactory · Browser-only prototype · Обработка выполняется локально на устройстве.</footer></main>
+<script src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js"></script><script>
+const $=id=>document.getElementById(id);$('scale').addEventListener('input',()=> $('scaleval').textContent=$('scale').value+'%');
+const status=t=>$('status').textContent=t;
+$('go').addEventListener('click',async()=>{
+ const src=$('source').files[0],ad=$('ad').files[0],srt=$('srt').files[0];if(!src){status('Сначала выбери исходное видео.');return}
+ if(!window.FFmpeg){status('Не удалось загрузить FFmpeg. Проверь интернет и обнови страницу.');return}
+ const btn=$('go');btn.disabled=true;$('result').innerHTML='';
+ try{
+ status('Инициализация FFmpeg WebAssembly…');const {createFFmpeg,fetchFile}=FFmpeg;
+ const ff=createFFmpeg({log:false,corePath:'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js'});await ff.load();
+ status('Читаю исходное видео…');ff.FS('writeFile','source.mp4',await fetchFile(src));
+ const start=Math.max(0,Number($('start').value)||0),dur=Math.max(1,Math.min(180,Number($('duration').value)||30));
+ let args=['-ss',String(start),'-i','source.mp4'];
+ if(ad){status('Загружаю рекламный ролик…');ff.FS('writeFile','ad.mp4',await fetchFile(ad));}
+ if(srt){ff.FS('writeFile','captions.srt',await fetchFile(srt));}
+ let filter='[0:v]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1[vbase]';
+ if(srt) filter+=';[vbase]subtitles=captions.srt:force_style=\'FontName=Arial,FontSize=18,Outline=2,Shadow=1,Alignment=2,MarginV=70\'[vsub]';
+ const base=srt?'vsub':'vbase';
+ if(ad){
+ const w=Math.round(720*(Number($('scale').value)/100));let x=$('position').value.includes('right')?'W-w-24':'24',y=$('position').value.includes('bottom')?'H-h-24':'24';
+ filter+=';[1:v]setpts=PTS-STARTPTS,scale='+w+':-1'+($('mode').value==='chroma'?',chromakey=0x00FF00:0.18:0.08':'')+'[adlayer];['+base+'][adlayer]overlay='+x+':'+y+':enable=\'gte(t,'+Math.max(0,Number($('delay').value)||0)+')\'[vout]';
+ args.push('-i','ad.mp4','-filter_complex',filter,'-map','[vout]','-map','0:a?');
+ }else{args.push('-vf',filter.split(';')[0],'-map','0:v:0','-map','0:a?')}
+ args.push('-t',String(dur),'-c:v','libx264','-preset','ultrafast','-crf','26','-c:a','aac','-b:a','128k','-movflags','+faststart','output.mp4');
+ status('Обрабатываю видео. Не закрывай вкладку…');await ff.run(...args);const data=ff.FS('readFile','output.mp4');const url=URL.createObjectURL(new Blob([data.buffer],{type:'video/mp4'}));const a=document.createElement('a');a.href=url;a.download='clipfactory-short.mp4';a.className='download';a.textContent='⬇ Скачать готовый MP4';$('result').appendChild(a);const v=document.createElement('video');v.src=url;v.controls=true;v.playsInline=true;v.style='width:100%;border-radius:12px;margin-top:12px';$('result').appendChild(v);status('Готово! Клип создан на устройстве.'); 
+ }catch(e){status('Ошибка обработки: '+(e&&e.message?e.message:String(e))+'\nПопробуй более короткое видео.')}finally{btn.disabled=false}
+});
+</script></body></html>
