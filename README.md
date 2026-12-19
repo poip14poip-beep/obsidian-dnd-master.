@@ -5,29 +5,61 @@ the clip generator, transcription, vertical reframing, subtitles, clip editor
 and FFmpeg pipeline, then adds a separate MP4 advertising overlay to every
 finished clip. The ad soundtrack is never mapped; only source audio is kept.
 
-## Quick start
+## Production deployment
 
-1. Install Docker and Docker Compose on a server with at least 8 GB RAM.
-2. Copy .env.example to .env and configure a model (Gemini or local Ollama).
-3. Run docker compose up --build.
-4. Open port 5175. Self-hosted mode opens directly in the editor: no account
-   or login is required. Keep BILLING_ENABLED unset/off.
+This is a Docker application with a persistent Python/FFmpeg backend. GitHub
+stores the source code; it does not run video processing jobs or host this
+backend as a long-lived service.
+
+1. Use a Linux VPS/server with Docker Engine and the Docker Compose plugin.
+   Plan for at least 8 GB RAM; local AI models need additional memory and are
+   much faster with a supported NVIDIA GPU.
+2. Clone this repository and switch to branch `clipfactory`.
+3. Copy `.env.example` to `.env`. Leave `BILLING_ENABLED` unset or false.
+4. For local AI, uncomment the Ollama variables described below.
+5. Start the website with:
+   `docker compose -f docker-compose.prod.yml up -d --build`
+6. Open `http://SERVER-IP:8080` (or set `PORT` before starting). Put the
+   service behind a domain/HTTPS reverse proxy before exposing it publicly.
+
+The production compose builds a static dashboard served by Nginx, the Python
+API/FFmpeg backend and the Remotion renderer. It stores source uploads, output
+clips and model cache in persistent Docker volumes. The app opens straight in
+the editor. There is no sign-in page, Clerk, or account requirement in the
+self-hosted configuration.
+
+The original `docker-compose.yml` is retained for local development with
+Vite hot reload. Production uses `docker-compose.prod.yml`.
 
 ## No paid AI tokens
 
-Start the optional local model with docker compose --profile local-ai up -d.
-Then run docker compose exec ollama ollama pull qwen2.5:7b and set
-LLM_BASE_URL=http://ollama:11434/v1 and LLM_MODEL=qwen2.5:7b in .env.
-Whisper transcription, scene analysis and FFmpeg rendering run locally.
-Automatic AI layout selection is disabled by default to avoid an extra Gemini
-call. The model download is large and local inference uses your server's CPU/GPU.
+The clip pipeline can use a local OpenAI-compatible model instead of Gemini.
+The optional Ollama service is included in the production compose profile.
 
-## Ad overlay
+1. In `.env`, set:
+   `LLM_BASE_URL=http://ollama:11434/v1`
+   `LLM_MODEL=qwen2.5:7b`
+2. Start the stack and local-model profile:
+   `docker compose -f docker-compose.prod.yml --profile local-ai up -d --build`
+3. Download the model once:
+   `docker compose -f docker-compose.prod.yml exec ollama ollama pull qwen2.5:7b`
+
+Whisper transcription, scene analysis where supported by the configured local
+model, and FFmpeg rendering run on your server. Automatic layout selection is
+disabled by default to avoid an extra Gemini layout call. Silent-video vision
+analysis can require a vision-capable local model or a separately configured
+vision provider. Model files are large and local inference uses your server's
+CPU/GPU; this avoids per-request API token charges, not the cost of hardware
+and hosting.
+
+## Advertising overlay
 
 Select a separate advertising MP4. Auto mode detects alpha, samples for green
 screen chroma, or falls back to a normal opaque rectangle. Set position, size,
 and start delay. Every finished clip is composited with FFmpeg. The final file
-maps audio only from the source clip; the ad audio is ignored.
+maps audio only from the source clip; the ad audio is ignored. The CI test
+creates two synthetic videos with separate soundtracks, composites the ad,
+and checks that only one audio stream remains.
 
 The original OpenShorts MIT LICENSE and NOTICE are retained.
 
