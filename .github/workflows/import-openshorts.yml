@@ -21,7 +21,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "Retry importer with corrected patch script"
+          echo "Retry importer with route-specific backend patch"
           cp scripts/clipfactory_customize.py /tmp/clipfactory_customize.py
           git clone --depth 1 https://github.com/xspring1982/openshorts.io.git /tmp/openshorts
           rsync -a --delete \
