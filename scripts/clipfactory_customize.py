@@ -175,7 +175,7 @@ replace_once("dashboard/src/App.jsx",
 # Backend receives the optional ad asset; no auth is needed in self-host mode.
 replace_once("app.py",
     "@app.post(\"/api/process\")\nasync def process_endpoint(\n    request: Request,\n    file: Optional[UploadFile] = File(None),\n    url: Optional[str] = Form(None),",
-    "    file: Optional[UploadFile] = File(None),\n    ad_file: Optional[UploadFile] = File(None),\n    ad_mode: Optional[str] = Form(\"auto\"),\n    ad_position: Optional[str] = Form(\"bottom-right\"),\n    ad_scale: Optional[str] = Form(\"0.32\"),\n    ad_delay: Optional[str] = Form(\"0\"),\n    ad_chroma_tolerance: Optional[str] = Form(\"18\"),\n    url: Optional[str] = Form(None),"
+    "@app.post(\"/api/process\")\nasync def process_endpoint(\n    request: Request,\n    file: Optional[UploadFile] = File(None),\n    ad_file: Optional[UploadFile] = File(None),\n    ad_mode: Optional[str] = Form(\"auto\"),\n    ad_position: Optional[str] = Form(\"bottom-right\"),\n    ad_scale: Optional[str] = Form(\"0.32\"),\n    ad_delay: Optional[str] = Form(\"0\"),\n    ad_chroma_tolerance: Optional[str] = Form(\"18\"),\n    url: Optional[str] = Form(None),"
 )
 replace_once("app.py",
     "        source_end = body.get(\"source_end\")",
