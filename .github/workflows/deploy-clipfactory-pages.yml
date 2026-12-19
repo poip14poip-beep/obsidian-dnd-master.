@@ -1,4 +1,4 @@
-name: Deploy ClipFactory browser app
+name: Publish ClipFactory static site
 on:
   push:
     branches: [clipfactory]
@@ -7,24 +7,22 @@ on:
       - ".github/workflows/deploy-clipfactory-pages.yml"
   workflow_dispatch:
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 concurrency:
-  group: clipfactory-pages
+  group: clipfactory-static-publish
   cancel-in-progress: true
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
-          path: clipfactory-web
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          ref: clipfactory
+      - name: Publish site to gh-pages branch
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./clipfactory-web
+          publish_branch: gh-pages
+          force_orphan: true
