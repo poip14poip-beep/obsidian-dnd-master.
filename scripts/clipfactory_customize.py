@@ -245,7 +245,7 @@ replace_once("main.py",
                                 delay=float(os.environ.get("CLIPFACTORY_AD_DELAY", "0")),
                                 chroma_tolerance=float(os.environ.get("CLIPFACTORY_AD_CHROMA_TOLERANCE", "18")),
                             )
-                        print(f"   ✅ Clip {i+1} ready: {clip_final_path}")'''))
+                        print(f"   ✅ Clip {i+1} ready: {clip_final_path}")''')
 
 overlay_module = r'''"""ClipFactory ad overlay.
 
