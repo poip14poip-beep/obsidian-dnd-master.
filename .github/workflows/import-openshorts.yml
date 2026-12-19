@@ -1,47 +1,37 @@
-name: Import OpenShorts and build ClipFactory
+name: ClipFactory checks
 on:
   push:
     branches: [clipfactory]
-    paths:
-      - ".github/workflows/import-openshorts.yml"
+  pull_request:
+    branches: [clipfactory]
 permissions:
-  contents: write
+  contents: read
 jobs:
-  import-and-adapt:
-    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+  verify:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout the isolated ClipFactory branch
+      - name: Checkout ClipFactory
         uses: actions/checkout@v4
         with:
           ref: clipfactory
-          fetch-depth: 0
-      - name: Import the MIT self-hosted editor
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - name: Compile Python backend
+        run: python -m py_compile app.py main.py clipfactory_overlay.py
+      - name: Build dashboard
+        working-directory: dashboard
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Verify ad overlay keeps only source audio
         shell: bash
         run: |
           set -euo pipefail
-          echo "Retry importer after preserving FastAPI process route header"
-          cp scripts/clipfactory_customize.py /tmp/clipfactory_customize.py
-          git clone --depth 1 https://github.com/xspring1982/openshorts.io.git /tmp/openshorts
-          rsync -a --delete \
-            --exclude='.git/' \
-            --exclude='.github/' \
-            --exclude='churchil_queen_vertical*.gif' \
-            --exclude='screenshots/' \
-            --exclude='demo-openshorts.mp4' \
-            --exclude='dashboard/public/demo/*.mp4' \
-            --exclude='dashboard/public/screens/' \
-            /tmp/openshorts/ ./
-          python /tmp/clipfactory_customize.py
-          rm -f scripts/clipfactory_customize.py
-          python -m py_compile app.py main.py clipfactory_overlay.py
-          cd dashboard
-          npm ci --no-audit --no-fund
-          npm run build
-          cd ..
-          # Synthetic source and ad both contain sound. The result must keep
-          # exactly one audio stream: the source's, never the advert's.
           ffmpeg -hide_banner -loglevel error -y \
             -f lavfi -i "testsrc2=size=480x854:rate=24:duration=3" \
             -f lavfi -i "sine=frequency=440:duration=3" \
@@ -60,8 +50,3 @@ jobs:
           PY
           AUDIO_COUNT=$(ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 /tmp/cf-source.mp4 | wc -l)
           test "$AUDIO_COUNT" -eq 1
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "Import OpenShorts engine and adapt ClipFactory [skip ci]"
-          git push origin HEAD:clipfactory
