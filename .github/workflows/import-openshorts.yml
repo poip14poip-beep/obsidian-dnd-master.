@@ -1,0 +1,41 @@
+name: Import OpenShorts and build ClipFactory
+on:
+  push:
+    branches: [clipfactory]
+    paths:
+      - ".github/workflows/import-openshorts.yml"
+permissions:
+  contents: write
+jobs:
+  import-and-adapt:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout the isolated ClipFactory branch
+        uses: actions/checkout@v4
+        with:
+          ref: clipfactory
+          fetch-depth: 0
+      - name: Import the MIT self-hosted editor
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/xspring1982/openshorts.io.git /tmp/openshorts
+          rsync -a --delete \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='churchil_queen_vertical*.gif' \
+            --exclude='screenshots/' \
+            --exclude='demo-openshorts.mp4' \
+            --exclude='dashboard/public/demo/*.mp4' \
+            --exclude='dashboard/public/screens/' \
+            /tmp/openshorts/ ./
+          python scripts/clipfactory_customize.py
+          rm -f scripts/clipfactory_customize.py
+          python -m py_compile app.py main.py clipfactory_overlay.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Import OpenShorts engine and adapt ClipFactory [skip ci]"
+          git push origin HEAD:clipfactory
