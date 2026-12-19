@@ -23,6 +23,10 @@ jobs:
           cache-dependency-path: dashboard/package-lock.json
       - name: Compile Python backend
         run: python -m py_compile app.py main.py clipfactory_overlay.py
+      - name: Validate production Docker Compose
+        run: |
+          touch .env
+          docker compose -f docker-compose.prod.yml config -q
       - name: Build dashboard
         working-directory: dashboard
         run: |
