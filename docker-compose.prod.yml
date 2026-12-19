@@ -1,0 +1,64 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        GPU: "0"
+    env_file:
+      - .env
+    environment:
+      BILLING_ENABLED: "false"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - uploads_data:/app/uploads
+      - outputs_data:/app/output
+      - model_cache:/app/.cache/huggingface
+    expose:
+      - "8000"
+    restart: unless-stopped
+    depends_on:
+      - renderer
+
+  renderer:
+    build:
+      context: .
+      dockerfile: render-service/Dockerfile
+    environment:
+      REMOTION_BUNDLE_PATH: /app/remotion
+      OUTPUT_DIR: /output
+      PORT: "3100"
+    volumes:
+      - outputs_data:/output
+    expose:
+      - "3100"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile.clipfactory
+      args:
+        VITE_API_URL: ""
+    ports:
+      - "\${PORT:-8080}:80"
+    depends_on:
+      - backend
+      - renderer
+    restart: unless-stopped
+
+  # Optional private local model. Backend reaches it over the Compose network.
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["local-ai"]
+    volumes:
+      - ollama_models:/root/.ollama
+    expose:
+      - "11434"
+    restart: unless-stopped
+
+volumes:
+  uploads_data:
+  outputs_data:
+  model_cache:
+  ollama_models:
